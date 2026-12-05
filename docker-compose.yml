@@ -1,0 +1,64 @@
+# RéservaSalles avec Docker (facultatif dans l'énoncé) : les trois parties en une commande.
+#   docker compose up --build -d     construire et démarrer
+#   docker compose down              arrêter (les données sont gardées)
+#   docker compose down -v           arrêter ET effacer la base (le jeu de démo sera rechargé)
+#
+# Ports choisis pour ne pas gêner l'installation locale (Tomcat 8080, service B 8081, PostgreSQL 5432) :
+#   application web  http://localhost:9080/reservasalles
+#   service B        http://localhost:9081/api/stats/occupation
+#   PostgreSQL       localhost:5433
+
+services:
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: reservasalles
+      POSTGRES_USER: reservasalles
+      POSTGRES_PASSWORD: reservasalles
+      TZ: Africa/Tunis
+    command: ["postgres", "-c", "timezone=Africa/Tunis"]
+    volumes:
+      # Au PREMIER démarrage (volume vide), PostgreSQL exécute ces scripts dans l'ordre alphabétique.
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - donnees:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      # "prête" seulement quand PostgreSQL accepte les connexions
+      test: ["CMD-SHELL", "pg_isready -U reservasalles -d reservasalles"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: ./reservasalles-web
+    environment:
+      # Dans le réseau Docker, chaque service est joignable par son nom : "db", "stats".
+      DB_URL: jdbc:postgresql://db:5432/reservasalles
+      DB_USER: reservasalles
+      DB_PASSWORD: reservasalles
+      URL_STATS: http://stats:8081
+      TZ: Africa/Tunis
+    ports:
+      - "9080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  stats:
+    build: ./reservasalles-stats
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/reservasalles
+      DB_USER: reservasalles
+      DB_PASSWORD: reservasalles
+      TZ: Africa/Tunis
+    ports:
+      - "9081:8081"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  donnees:

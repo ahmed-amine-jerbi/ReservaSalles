@@ -1,0 +1,157 @@
+{
+  "info": {
+    "name": "RéservaSalles - API /api/salles",
+    "description": "Requêtes de test de la ressource REST de la partie A, et des 3 points d'accès du service B.\nÀ lancer dans l'ordre (Run collection) : la requête 2 ouvre la session administrateur (Postman garde le cookie JSESSIONID), Si la requête 1 répond 200, une ancienne session est restée : supprimer le cookie JSESSIONID (Cookies, sous Send). La requête 6 mémorise l'id de la salle créée.\nAvec Docker : mettre baseUrl à http://localhost:9080/reservasalles et statsUrl à http://localhost:9081.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/reservasalles" },
+    { "key": "statsUrl", "value": "http://localhost:8081" },
+    { "key": "salleId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Partie A - /api/salles",
+      "item": [
+        {
+          "name": "1. Sans connexion -> 401",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401', () => pm.response.to.have.status(401));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/salles" }
+        },
+        {
+          "name": "2. Connexion administrateur -> 302",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('302 vers l\\'accueil', () => pm.response.to.have.status(302));"
+          ] } }],
+          "protocolProfileBehavior": { "followRedirects": false },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/login",
+            "body": { "mode": "urlencoded", "urlencoded": [
+              { "key": "email", "value": "admin@esen.tn" },
+              { "key": "motDePasse", "value": "admin123" }
+            ] }
+          }
+        },
+        {
+          "name": "3. GET liste -> 200",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.test('tableau JSON', () => pm.expect(pm.response.json()).to.be.an('array'));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/salles" }
+        },
+        {
+          "name": "4. GET une salle -> 200",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.test('id 1', () => pm.expect(pm.response.json().id).to.eql(1));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/salles/1" }
+        },
+        {
+          "name": "5. GET salle inexistante -> 404",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('404', () => pm.response.to.have.status(404));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/salles/999" }
+        },
+        {
+          "name": "6. POST création -> 201 + Location",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('201', () => pm.response.to.have.status(201));",
+            "pm.test('en-tête Location', () => pm.response.to.have.header('Location'));",
+            "pm.collectionVariables.set('salleId', pm.response.json().id);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/salles",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nom\": \"Salle Postman\",\n  \"batiment\": \"Bâtiment D\",\n  \"capacite\": 25,\n  \"description\": \"Créée par Postman\",\n  \"active\": true\n}" }
+          }
+        },
+        {
+          "name": "7. POST capacité 0 -> 400",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400', () => pm.response.to.have.status(400));"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/salles",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nom\": \"Salle invalide\",\n  \"batiment\": \"Bâtiment D\",\n  \"capacite\": 0,\n  \"active\": true\n}" }
+          }
+        },
+        {
+          "name": "8. PUT modification -> 200",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.test('capacité modifiée', () => pm.expect(pm.response.json().capacite).to.eql(30));"
+          ] } }],
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/salles/{{salleId}}",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nom\": \"Salle Postman\",\n  \"batiment\": \"Bâtiment D\",\n  \"capacite\": 30,\n  \"description\": \"Modifiée par Postman\",\n  \"active\": true\n}" }
+          }
+        },
+        {
+          "name": "9. DELETE salle qui a des réservations -> 409",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('409', () => pm.response.to.have.status(409));"
+          ] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/salles/1" }
+        },
+        {
+          "name": "10. DELETE salle créée -> 204",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('204', () => pm.response.to.have.status(204));"
+          ] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/salles/{{salleId}}" }
+        },
+        {
+          "name": "11. DELETE à nouveau -> 404",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('404', () => pm.response.to.have.status(404));"
+          ] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/salles/{{salleId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Partie B - statistiques (lecture seule)",
+      "item": [
+        {
+          "name": "Taux d'occupation par salle",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{statsUrl}}/api/stats/occupation" }
+        },
+        {
+          "name": "Équipements les plus demandés",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{statsUrl}}/api/stats/equipements-populaires?limite=5" }
+        },
+        {
+          "name": "Salles libres sur un créneau",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{statsUrl}}/api/salles/libres?debut=2027-01-12T09:00&fin=2027-01-12T11:00&capacite=20" }
+        },
+        {
+          "name": "Paramètres invalides -> 400",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400', () => pm.response.to.have.status(400));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{statsUrl}}/api/salles/libres?debut=2027-01-12T11:00&fin=2027-01-12T09:00" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Unité de persistance unique "reservasalles".
+  RESOURCE_LOCAL : Tomcat n'a pas de gestionnaire de transactions JTA,
+  c'est notre code qui ouvre et valide les transactions (voir JpaUtil).
+-->
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_0.xsd"
+             version="3.0">
+    <persistence-unit name="reservasalles" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+
+        <class>tn.esen.reservasalles.model.Utilisateur</class>
+        <class>tn.esen.reservasalles.model.Salle</class>
+        <class>tn.esen.reservasalles.model.Equipement</class>
+        <class>tn.esen.reservasalles.model.Reservation</class>
+        <class>tn.esen.reservasalles.model.LigneEquipement</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+
+        <properties>
+            <property name="jakarta.persistence.jdbc.driver" value="org.postgresql.Driver"/>
+            <property name="jakarta.persistence.jdbc.url" value="jdbc:postgresql://localhost:5432/reservasalles"/>
+            <property name="jakarta.persistence.jdbc.user" value="reservasalles"/>
+            <property name="jakarta.persistence.jdbc.password" value="reservasalles"/>
+
+            <!-- Les tables sont créées par database/schema.sql ;
+                 Hibernate vérifie seulement qu'elles correspondent aux entités. -->
+            <property name="hibernate.hbm2ddl.auto" value="validate"/>
+
+            <!-- Pool de connexions HikariCP -->
+            <property name="hibernate.hikari.maximumPoolSize" value="10"/>
+            <property name="hibernate.hikari.minimumIdle" value="2"/>
+
+            <!-- Mettre à true pour voir le SQL généré dans les logs de Tomcat -->
+            <property name="hibernate.show_sql" value="false"/>
+            <property name="hibernate.format_sql" value="true"/>
+        </properties>
+    </persistence-unit>
+</persistence>

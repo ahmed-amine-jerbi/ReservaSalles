@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Configuration propre à Tomcat pour cette application.
+  SameSite=Lax : le navigateur n'envoie pas le cookie de session avec un formulaire POST
+  venant d'un autre site, ce qui protège contre les attaques CSRF.
+-->
+<Context>
+    <CookieProcessor sameSiteCookies="lax"/>
+</Context>

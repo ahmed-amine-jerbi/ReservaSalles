@@ -1,0 +1,896 @@
+/* =====================================================================
+   RéservaSalles : feuille de style unique.
+   Thème : la signalétique d'un campus (plaques de porte, tableau du hall),
+   en version sombre et lumineuse, comme un écran d'affichage du hall.
+   1. Variables (couleurs, typographie, espacements)   7. Pages (connexion, recherche, réservation)
+   2. Base                                              8. Planning
+   3. En-tête, pied de page, transitions de page        9. Rapports, pages d'erreur
+   4. Boutons et formulaires                           10. Effets de souris et décor du fond
+   5. Plaque de salle, panneaux, messages, fenêtre     11. Mouvement réduit, petits écrans
+   6. Tableaux, statuts, onglets
+   ===================================================================== */
+
+/* ---------- 1. Variables ---------- */
+:root {
+    color-scheme: dark;        /* calendriers, listes et barres de défilement du navigateur en sombre */
+
+    /* Surfaces, de la plus profonde à la plus haute */
+    --nuit: #0f1215;           /* fond de la page */
+    --panneau: #161a1f;        /* cartes, tableaux, planning */
+    --panneau-haut: #1d2229;   /* en-têtes de tableau, onglet actif, fenêtre de confirmation */
+    --champ: #12161b;          /* intérieur des champs de saisie */
+    --survol: rgba(220, 230, 238, .05);
+    --trait: rgba(220, 230, 238, .1);
+    --trait-fort: rgba(220, 230, 238, .2);
+
+    /* Texte (contrastes AA vérifiés sur --panneau) */
+    --encre: #e8edf1;          /* texte principal */
+    --encre-douce: #a4b0ba;    /* texte secondaire */
+    --encre-pale: #7e8a94;     /* indications, libellés discrets */
+
+    /* Identité : le jaune signalétique et le bleu pétrole, éclaircis pour le fond sombre */
+    --signal: #f0b429;         /* action principale, demandes en attente, focus */
+    --signal-clair: #f6c75a;
+    --signal-encre: #1d1503;   /* texte posé sur le jaune */
+    --signal-fond: rgba(240, 180, 41, .14);
+    --petrole: #5cb8d4;        /* liens, réservations confirmées */
+    --petrole-clair: #8fd3e7;
+    --petrole-fond: rgba(92, 184, 212, .14);
+    --brique: #ef7a68;         /* refus, suppression, heure actuelle */
+    --brique-fond: rgba(239, 122, 104, .14);
+    --vert: #5fcf96;           /* succès, salle libre */
+    --vert-fond: rgba(95, 207, 150, .14);
+
+    /* Polices du système Windows : aucune police à télécharger, l'application marche hors ligne */
+    --titre: Bahnschrift, "DIN Alternate", "Arial Narrow", sans-serif;  /* la police des panneaux */
+    --texte: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;         /* petits libellés */
+
+    /* Arrondis. Règle des arrondis concentriques : quand un élément arrondi est posé dans un
+       autre, près de son bord, rayon extérieur = rayon intérieur + écart entre les deux.
+       Les deux courbes restent alors parallèles (calculs avec calc() plus bas). */
+    --rayon: 6px;              /* boutons, champs */
+    --rayon-plaque: 8px;       /* plaques de salle */
+    --rayon-carte: 10px;       /* cartes, tableaux */
+    --hauteur-champ: 44px;     /* tous les champs ont la même hauteur, dates et heures comprises */
+    --ombre: 0 16px 40px -16px rgba(0, 0, 0, .7);
+    --sortie: cubic-bezier(.22, 1, .36, 1);     /* courbe « ease-out » des apparitions */
+    --ressort: cubic-bezier(.34, 1.56, .64, 1); /* dépasse un peu l'arrivée puis revient : petit rebond */
+}
+
+/* ---------- 2. Base ---------- */
+* { box-sizing: border-box; }
+
+html { scroll-padding-top: 84px; }   /* un lien vers #formulaire-salle ne finit pas sous la barre collante */
+
+/* Barres de défilement « verre » (page, planning, tableaux) : une pilule translucide avec un
+   liseré clair et un reflet, qui flotte dans un sillon à peine visible. La bordure transparente
+   + background-clip: padding-box détachent la pilule des bords. Sans flèches.
+   Chrome, Edge, Safari : pseudo-éléments ::-webkit-scrollbar. Firefox : couleurs seulement. */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-track {
+    border: 3px solid transparent; background-clip: padding-box; border-radius: 999px;
+    background-color: rgba(220, 230, 238, .03);
+}
+::-webkit-scrollbar-thumb {
+    border: 3px solid transparent; background-clip: padding-box; border-radius: 999px;
+    background-color: rgba(220, 230, 238, .16);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12);   /* liseré du verre */
+}
+/* Reflet : clair sur le bord d'où vient la lumière (gauche ou haut), puis transparent */
+::-webkit-scrollbar-thumb:vertical { background-image: linear-gradient(90deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .02) 70%); }
+::-webkit-scrollbar-thumb:horizontal { background-image: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .02) 70%); }
+::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(220, 230, 238, .26);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2);
+}
+::-webkit-scrollbar-thumb:active {   /* saisie : teinte pétrole, comme les liens */
+    background-color: rgba(92, 184, 212, .45);
+    box-shadow: inset 0 0 0 1px rgba(143, 211, 231, .55);
+}
+@supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: rgba(220, 230, 238, .25) transparent; }
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--texte);
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--encre);
+    background: var(--nuit);
+}
+
+a { color: var(--petrole); text-underline-offset: 3px; }
+a:hover { color: var(--petrole-clair); }
+
+h1, h2, h3 { font-family: var(--titre); font-weight: 600; line-height: 1.12; letter-spacing: -.01em; }
+h1 { font-size: 34px; margin: 0; }
+h2 { font-size: 19px; margin: 36px 0 14px; }
+h3 { font-size: 16px; margin: 0 0 8px; }
+
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+::selection { background: rgba(240, 180, 41, .35); color: #fff; }
+
+.visuellement-cache {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+.chiffre { font-family: var(--titre); font-variant-numeric: tabular-nums; }
+
+/* Surtitre : petite ligne en capitales au-dessus d'un titre, qui dit où l'on est */
+.surtitre {
+    margin: 0 0 10px;
+    font-family: var(--mono); font-size: 12px; font-weight: 500;
+    letter-spacing: .08em; text-transform: uppercase;
+    color: var(--petrole);
+}
+
+/* ---------- 3. En-tête, pied de page, transitions ---------- */
+/* Barre du haut, collée en haut de l'écran pendant le défilement */
+.barre {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: stretch; gap: 32px;
+    min-height: 60px; padding: 0 32px;
+    background: var(--nuit);
+    border-bottom: 1px solid var(--trait);
+    view-transition-name: barre;      /* la barre reste fixe pendant le changement de page */
+}
+.logo {
+    display: flex; align-items: center; gap: 10px;
+    color: var(--encre); text-decoration: none;
+    font-family: var(--titre); font-size: 19px; font-weight: 600;
+}
+.logo:hover { color: var(--encre); }
+/* Petit panneau jaune, comme le repère d'un bâtiment */
+.logo-repere {
+    display: grid; place-items: center;
+    width: 28px; height: 28px; border-radius: 5px;
+    background: var(--signal); color: var(--signal-encre); font-size: 17px;
+    box-shadow: 0 0 18px -4px rgba(240, 180, 41, .6);
+}
+.barre nav { display: flex; flex: 1; }
+.barre nav a {
+    position: relative;
+    display: flex; align-items: center;
+    padding: 0 13px;
+    color: var(--encre-douce); text-decoration: none; font-size: 14px;
+    transition: color .15s;
+}
+/* Trait sous l'élément du menu : jaune pour la page actuelle ; au survol un trait bleu
+   glisse depuis la gauche et repart vers la droite quand la souris s'en va. */
+.barre nav a::after {
+    content: ""; position: absolute; left: 13px; right: 13px; bottom: -1px; height: 2px;
+    background: var(--petrole);
+    transform: scaleX(0); transform-origin: right;
+    transition: transform .3s var(--sortie);
+}
+.barre nav a:hover { color: var(--encre); }
+.barre nav a:hover::after { transform: scaleX(1); transform-origin: left; }
+.barre nav a.actif { color: var(--encre); }
+.barre nav a.actif::after { transform: scaleX(1); background: var(--signal); }
+.compte { display: flex; align-items: center; gap: 14px; }
+.compte form { margin: 0; }
+.compte-nom { display: flex; flex-direction: column; align-items: flex-end; font-size: 14px; line-height: 1.25; }
+.compte-nom small {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--encre-pale);
+}
+
+main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 40px 32px 72px; }
+
+.pied {
+    padding: 20px 32px; text-align: center;
+    font-family: var(--mono); font-size: 12px; color: var(--encre-pale);
+}
+
+/* Navigation entre les pages : fondu léger (navigateurs récents ; ignoré ailleurs) */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: 120ms ease-in both disparaitre; }
+::view-transition-new(root) { animation: 180ms ease-out both apparaitre; }
+@keyframes apparaitre { from { opacity: 0; } }
+@keyframes disparaitre { to { opacity: 0; } }
+
+/* En-tête d'une page : surtitre et titre à gauche, actions à droite */
+.entete-page {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: 20px; margin-bottom: 28px;
+}
+.sous-titre { margin: 10px 0 0; color: var(--encre-douce); max-width: 68ch; }
+
+/* ---------- 4. Boutons et formulaires ---------- */
+/* Bouton principal : jaune signalétique. Survol : plus clair, avec une lueur de sa couleur. */
+button, .bouton {
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 40px; padding: 8px 18px;
+    font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2;
+    color: var(--signal-encre); background: var(--signal);
+    border: 1px solid var(--signal); border-radius: var(--rayon);
+    cursor: pointer; text-decoration: none; white-space: nowrap;
+    --halo: rgba(240, 180, 41, .45);  /* couleur de la lueur au survol */
+    transition: background .15s, border-color .15s, color .15s,
+                transform .2s var(--sortie), box-shadow .2s var(--sortie);
+}
+button:hover:not(:disabled), .bouton:hover,
+button:focus-visible, .bouton:focus-visible {
+    background: var(--signal-clair); border-color: var(--signal-clair); color: var(--signal-encre);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 22px -8px var(--halo);
+}
+/* Clic : le bouton s'enfonce, ombré par le haut (réponse immédiate, sans attendre la transition) */
+button:active:not(:disabled), .bouton:active {
+    transform: translateY(0); box-shadow: inset 0 2px 0 rgba(0, 0, 0, .25); transition-duration: .05s;
+}
+/* Secondaire : contour seul, pour les actions moins importantes */
+button.secondaire, .bouton.secondaire {
+    background: transparent; color: var(--encre); border-color: var(--trait-fort);
+    --halo: rgba(0, 0, 0, .5);
+}
+button.secondaire:hover:not(:disabled), .bouton.secondaire:hover,
+button.secondaire:focus-visible, .bouton.secondaire:focus-visible {
+    background: rgba(220, 230, 238, .07); border-color: var(--encre-pale); color: var(--encre);
+}
+/* Danger : refuser, supprimer, désactiver */
+button.danger { background: transparent; color: var(--brique); border-color: rgba(239, 122, 104, .4); --halo: rgba(239, 122, 104, .35); }
+button.danger:hover:not(:disabled), button.danger:focus-visible {
+    background: var(--brique-fond); border-color: var(--brique); color: var(--brique);
+}
+button.petit, .bouton.petit { min-height: 32px; padding: 5px 12px; font-size: 13px; }
+button:disabled { opacity: .7; cursor: progress; }
+
+/* Petits boutons intégrés (fermer, tri, afficher, − / +) : sans fond, sans soulèvement */
+.message .fermer, th button.tri, .avec-bouton button.afficher, .compteur button {
+    background: none; border: 0; box-shadow: none;
+}
+.message .fermer:hover, th button.tri:hover, .compteur button:hover,
+.message .fermer:focus-visible, th button.tri:focus-visible, .compteur button:focus-visible,
+.avec-bouton button.afficher:hover, .avec-bouton button.afficher:focus-visible { box-shadow: none; }
+.message .fermer:hover, th button.tri:hover, .compteur button:hover,
+.message .fermer:focus-visible, th button.tri:focus-visible, .compteur button:focus-visible { transform: none; }
+.avec-bouton button.afficher:hover, .avec-bouton button.afficher:focus-visible,
+.avec-bouton button.afficher:active { transform: translateY(-50%); }
+
+/* Bouton « en cours d'envoi » (ajouté par app.js) : un petit cercle qui tourne */
+button.en-cours { color: transparent; }
+button.en-cours::after {
+    content: ""; position: absolute; width: 16px; height: 16px;
+    border: 2px solid rgba(29, 21, 3, .3); border-top-color: var(--signal-encre); border-radius: 50%;
+    animation: tourner .7s linear infinite;
+}
+button.secondaire.en-cours::after, button.danger.en-cours::after { border-color: var(--trait-fort); border-top-color: var(--encre); }
+@keyframes tourner { to { transform: rotate(360deg); } }
+
+label { display: block; font-weight: 600; font-size: 13.5px; margin: 18px 0 7px; }
+.aide { display: block; margin-top: 5px; font-size: 12.5px; color: var(--encre-pale); font-weight: normal; }
+input, select, textarea {
+    width: 100%; height: var(--hauteur-champ); padding: 9px 12px;
+    font: inherit; color: var(--encre);
+    background: var(--champ);
+    border: 1px solid var(--trait-fort); border-radius: var(--rayon);
+    transition: border-color .15s, box-shadow .15s;
+}
+input::placeholder, textarea::placeholder { color: var(--encre-pale); }
+input:hover, select:hover, textarea:hover { border-color: rgba(220, 230, 238, .34); }
+input:focus, select:focus, textarea:focus {
+    outline: none; border-color: var(--petrole); box-shadow: 0 0 0 3px rgba(92, 184, 212, .22);
+}
+textarea { height: auto; min-height: var(--hauteur-champ); resize: vertical; }
+input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--signal); }
+label.case { display: flex; align-items: center; gap: 10px; font-weight: normal; color: var(--encre-douce); }
+
+.ligne-formulaire { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+.ligne-formulaire label { margin-top: 0; }
+.ligne-formulaire > div { flex: 1 1 140px; }
+.grille-formulaire { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 20px; }
+.grille-formulaire .pleine-largeur { grid-column: 1 / -1; }
+.actions { display: flex; justify-content: flex-end; align-items: center; gap: 18px; margin-top: 26px; }
+/* Précision courte dans un libellé, sur la même ligne : tous les champs restent alignés */
+label .precision { margin-left: 6px; font-weight: normal; font-size: 12.5px; color: var(--encre-pale); }
+/* Formulaire en lignes de trois champs ; le bouton prend la dernière case, aligné sur le bas des champs */
+.grille-formulaire.trois-colonnes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Chaque case pose son champ en bas : si un libellé passe sur deux lignes,
+   les champs d'une même ligne restent quand même alignés. */
+.grille-formulaire.trois-colonnes > div { display: flex; flex-direction: column; justify-content: flex-end; }
+/* Edge ajoute son propre bouton « œil » aux mots de passe : on garde seulement « Afficher ». */
+input::-ms-reveal, input::-ms-clear { display: none; }
+.grille-formulaire .actions.en-ligne { flex-direction: row; align-items: flex-end; align-self: end; margin-top: 0; }
+.grille-formulaire .actions.en-ligne button, .ligne-formulaire > button { min-height: var(--hauteur-champ); }
+
+/* Compteur − 0 + pour les quantités de matériel. overflow: hidden découpe les boutons
+   en suivant l'arrondi du cadre : ils n'ont pas besoin d'arrondi à eux. */
+.compteur { display: inline-flex; align-items: stretch; border: 1px solid var(--trait-fort); border-radius: var(--rayon); overflow: hidden; }
+.compteur input {
+    width: 48px; height: 38px; min-height: 0; padding: 0; border: 0; border-radius: 0; text-align: center;
+    font-family: var(--titre); font-size: 16px; -moz-appearance: textfield;
+}
+.compteur input:focus { box-shadow: inset 0 0 0 2px var(--petrole); }
+.compteur input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.compteur button {
+    height: 38px; min-height: 0; width: 38px; padding: 0; border-radius: 0;
+    background: var(--panneau-haut); color: var(--encre); font-size: 18px;
+}
+.compteur button:hover:not(:disabled) { background: #262c34; color: var(--encre); }
+.compteur button:disabled { color: var(--encre-pale); background: var(--panneau); cursor: not-allowed; opacity: 1; }
+
+/* ---------- 5. Plaque de salle, panneaux, messages, fenêtre ---------- */
+/* La plaque reprend la plaque de porte d'une salle : métal sombre, nom en grand,
+   et à gauche le repère jaune de la signalétique. */
+.plaque {
+    position: relative;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 14px 10px 16px;
+    background: linear-gradient(180deg, #252d36, #1b2128);
+    border: 1px solid rgba(220, 230, 238, .14); border-radius: var(--rayon-plaque);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 2px 6px rgba(0, 0, 0, .35);
+    color: var(--encre);
+}
+.plaque::before {
+    content: ""; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 3px;
+    border-radius: 0 2px 2px 0; background: var(--signal);
+}
+.plaque .nom { display: block; font-family: var(--titre); font-size: 18px; font-weight: 600; line-height: 1.15; }
+.plaque .lieu { display: block; font-size: 12.5px; color: var(--encre-douce); }
+.plaque .places {
+    flex-shrink: 0; padding: 2px 8px;
+    border: 1px solid var(--trait-fort); border-radius: 4px;
+    font-family: var(--mono); font-size: 12px; color: var(--encre-douce);
+}
+
+.carte {
+    background: var(--panneau);
+    border: 1px solid var(--trait);
+    border-radius: var(--rayon-carte);
+    padding: 28px;
+    margin-bottom: 24px;
+}
+.carte > h2:first-of-type { margin-top: 0; }
+
+/* Messages après une action : notifications en haut à droite (app.js ajoute la fermeture) */
+.notifications {
+    position: fixed; top: 76px; right: 24px; z-index: 40;
+    display: flex; flex-direction: column; gap: 8px; width: min(420px, calc(100vw - 48px));
+}
+.message {
+    display: flex; align-items: flex-start; gap: 12px;
+    margin: 0; padding: 13px 14px 13px 16px;
+    background: var(--panneau-haut); border: 1px solid var(--trait-fort); border-left: 3px solid;
+    border-radius: 8px; box-shadow: var(--ombre);
+    animation: glisser .32s var(--sortie) both;
+}
+.message p { margin: 0; flex: 1; }
+.message.succes { border-left-color: var(--vert); }
+.message.erreur { border-left-color: var(--brique); }
+.message .fermer {
+    min-height: 0; padding: 0 4px;
+    color: var(--encre-pale); font-size: 20px; line-height: 1;
+}
+.message .fermer:hover { color: var(--encre); }
+.message.sortie { animation: sortir .2s ease-in both; }
+@keyframes glisser { from { opacity: 0; transform: translateX(24px); } }
+@keyframes sortir { to { opacity: 0; transform: translateX(24px); } }
+
+/* Page vide : ce qui manque et quoi faire */
+.vide {
+    padding: 48px 24px; text-align: center; color: var(--encre-douce);
+    background: var(--panneau); border: 1px dashed var(--trait-fort); border-radius: var(--rayon-carte);
+}
+.vide strong { display: block; font-family: var(--titre); font-size: 19px; color: var(--encre); margin-bottom: 6px; }
+.vide p { margin: 0 0 18px; }
+
+/* Fenêtre de confirmation (balise <dialog>, ouverte par app.js).
+   Elle glisse et apparaît à l'ouverture, et fait le chemin inverse à la fermeture.
+   @starting-style : l'état de départ de l'ouverture. allow-discrete : la fenêtre reste affichée
+   (display, overlay) le temps de l'animation de fermeture. Navigateur plus ancien : sans animation. */
+dialog.confirmation {
+    width: min(440px, calc(100vw - 32px)); padding: 26px;
+    color: var(--encre); background: var(--panneau-haut);
+    border: 1px solid var(--trait-fort); border-radius: 12px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+    opacity: 0; transform: translateY(8px) scale(.98);
+    transition: opacity .2s, transform .2s var(--sortie),
+                display .2s allow-discrete, overlay .2s allow-discrete;
+}
+dialog.confirmation[open] { opacity: 1; transform: none; }
+@starting-style { dialog.confirmation[open] { opacity: 0; transform: translateY(8px) scale(.98); } }
+dialog.confirmation::backdrop {
+    background: rgba(5, 7, 9, 0);
+    transition: background .2s, display .2s allow-discrete, overlay .2s allow-discrete;
+}
+dialog.confirmation[open]::backdrop { background: rgba(5, 7, 9, .65); }
+@starting-style { dialog.confirmation[open]::backdrop { background: rgba(5, 7, 9, 0); } }
+dialog.confirmation h2 { margin: 0 0 8px; }
+dialog.confirmation p { margin: 0; color: var(--encre-douce); }
+
+/* ---------- 6. Tableaux, statuts, onglets ---------- */
+.tableau {
+    overflow-x: auto;                 /* petits écrans : le tableau défile, pas la page */
+    background: var(--panneau); border: 1px solid var(--trait); border-radius: var(--rayon-carte);
+}
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 13px 16px; text-align: left; border-bottom: 1px solid var(--trait); vertical-align: middle; }
+th {
+    background: var(--panneau-haut); color: var(--encre-pale);
+    font-family: var(--mono); font-size: 11.5px; font-weight: 500;
+    letter-spacing: .06em; text-transform: uppercase;
+}
+tbody tr { transition: background .12s; }
+tbody tr:hover { background: var(--survol); }
+tr:last-child td { border-bottom: none; }
+td small { color: var(--encre-pale); }
+.nombre { text-align: right; font-variant-numeric: tabular-nums; }
+tr.inactif td { color: var(--encre-pale); }
+td.boutons { white-space: nowrap; text-align: right; }
+td.boutons form { display: inline-flex; gap: 6px; margin-left: 6px; }
+td.boutons a { margin-right: 8px; }
+tr.cache { display: none; }
+
+/* Filtre instantané au-dessus d'un tableau */
+.barre-outils { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.filtre { position: relative; width: min(320px, 100%); }
+.filtre input { padding-left: 36px; }
+.filtre svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--encre-pale); }
+.compte-resultats { color: var(--encre-pale); font-size: 13px; }
+
+/* Statut : couleur ET texte (jamais la couleur seule) */
+.badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge.EN_ATTENTE { background: var(--signal-fond); color: var(--signal-clair); }
+.badge.CONFIRMEE { background: var(--petrole-fond); color: var(--petrole-clair); }
+.badge.REFUSEE, .badge.epuise { background: var(--brique-fond); color: #f39a8b; }
+.badge.ANNULEE { background: rgba(220, 230, 238, .08); color: var(--encre-douce); }
+.badge.epuise::before { display: none; }
+
+/* Filtres par statut (liens), présentés comme un interrupteur à plusieurs positions.
+   Arrondis concentriques : cadre = rayon d'un onglet + marge intérieure du cadre. */
+.onglets {
+    --marge: 4px;
+    display: flex; flex-wrap: wrap; gap: 2px; padding: var(--marge);
+    background: var(--panneau); border: 1px solid var(--trait);
+    border-radius: calc(var(--rayon) + var(--marge));
+}
+.onglets a {
+    padding: 6px 14px; border-radius: var(--rayon);
+    color: var(--encre-douce); text-decoration: none; font-weight: 600; font-size: 13.5px;
+    transition: background .15s, color .15s;
+}
+.onglets a:hover { background: var(--survol); color: var(--encre); }
+.onglets a.actif { background: var(--panneau-haut); color: var(--encre); box-shadow: inset 0 0 0 1px var(--trait-fort); }
+/* Changement de filtre : l'onglet actif glisse jusqu'au filtre choisi pendant le fondu de page.
+   Le même nom sur les deux pages relie l'ancien onglet actif au nouveau ; le navigateur anime
+   le passage de l'un à l'autre (transitions de page, partie 3). */
+.onglets a.actif { view-transition-name: onglet-actif; }
+::view-transition-group(onglet-actif) { animation-duration: .3s; animation-timing-function: var(--sortie); }
+
+/* ---------- 7. Pages ---------- */
+/* Connexion : la présentation et le formulaire à gauche, le tableau des salles du hall à droite */
+.accueil { display: grid; grid-template-columns: 1fr 1.05fr; gap: 56px; align-items: center; margin-top: 8px; }
+.accueil h1 { font-size: clamp(36px, 4.2vw, 52px); line-height: 1.04; letter-spacing: -.02em; }
+.accueil h1 .accent { color: var(--signal); }
+.accroche { margin: 16px 0 28px; max-width: 46ch; font-size: 16px; color: var(--encre-douce); }
+.connexion { margin-bottom: 0; }
+.connexion h2 { margin-top: 0; font-size: 22px; }
+.connexion button[type="submit"] { width: 100%; margin-top: 26px; min-height: var(--hauteur-champ); }
+
+/* Tableau du hall : un tableau d'affichage lumineux, comme dans le hall d'un bâtiment */
+.tableau-hall {
+    padding: 26px 26px 14px;
+    background: #0a0d10; color: var(--encre);
+    border: 1px solid var(--trait); border-radius: 12px;
+    box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+.tableau-hall header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.tableau-hall h2 { margin: 0; font-size: 22px; }
+.tableau-hall .horloge {
+    font-size: 30px; color: var(--signal);
+    text-shadow: 0 0 18px rgba(240, 180, 41, .4);    /* chiffres lumineux d'un afficheur */
+}
+.tableau-hall h3 {
+    margin: 20px 0 4px; padding-bottom: 7px;
+    font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--encre-pale); border-bottom: 1px solid var(--trait);
+}
+.tableau-hall ul { list-style: none; margin: 0; padding: 0; }
+.tableau-hall li {
+    display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: baseline;
+    padding: 9px 0; border-bottom: 1px solid rgba(220, 230, 238, .06);
+}
+.tableau-hall li:last-child { border-bottom: 0; }
+.tableau-hall .salle { font-family: var(--titre); font-size: 18px; }
+.tableau-hall .salle small { margin-left: 8px; font-family: var(--texte); font-size: 12.5px; color: var(--encre-pale); }
+.tableau-hall .etat { font-size: 13.5px; font-weight: 600; }
+/* Voyant de l'état : un point lumineux ; celui d'une salle libre « respire » doucement */
+.tableau-hall .etat::before {
+    content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px;
+    border-radius: 50%; background: currentColor; vertical-align: 1px;
+    box-shadow: 0 0 8px currentColor;
+}
+.tableau-hall .etat.libre::before { animation: respirer 2.6s ease-in-out infinite; }
+@keyframes respirer { 50% { opacity: .45; } }
+.etat.libre { color: var(--vert); }
+.etat.occupee { color: var(--signal); }
+.etat.fermee { color: var(--encre-pale); }
+
+/* Recherche : chaque salle libre = sa plaque + l'adéquation places / participants.
+   La plaque est à --marge du coin de la ligne : rayon de la ligne = rayon de la plaque + marge. */
+.resultats { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.resultats li {
+    --marge: 10px;
+    display: grid; grid-template-columns: minmax(220px, 300px) 1fr auto; gap: 22px; align-items: center;
+    padding: var(--marge) 18px var(--marge) var(--marge);
+    background: var(--panneau); border: 1px solid var(--trait);
+    border-radius: calc(var(--rayon-plaque) + var(--marge));
+    transition: border-color .2s;
+}
+.resultats li:hover { border-color: var(--trait-fort); }
+.resultats p { margin: 0 0 8px; color: var(--encre-douce); font-size: 14px; }
+.remplissage { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--encre-pale); }
+
+/* Jauge horizontale (remplissage d'une salle, taux d'occupation). Le remplissage touche le bord
+   de la jauge (écart nul) : même rayon que la jauge. */
+.jauge { display: block; flex: 0 0 160px; width: 160px; height: 6px; background: rgba(220, 230, 238, .1); border-radius: 3px; overflow: hidden; }
+.jauge span {
+    display: block; height: 100%; width: var(--taux, 0%);
+    background: var(--petrole); border-radius: 3px;
+    box-shadow: 0 0 10px rgba(92, 184, 212, .5);
+    animation: remplir .8s var(--sortie) both; animation-delay: calc(var(--i, 0) * 60ms + 200ms);
+    transition: width .3s var(--sortie);   /* le récapitulatif suit la saisie en douceur */
+}
+.jauge.trop span { background: var(--brique); box-shadow: 0 0 10px rgba(239, 122, 104, .5); }
+@keyframes remplir { from { width: 0; } }
+
+/* Formulaire de réservation : formulaire à gauche, récapitulatif collant à droite.
+   Le récapitulatif = la plaque (haut) + la liste (bas), qui forment ensemble une carte. */
+.reservation { display: grid; grid-template-columns: 1fr 360px; gap: 24px; align-items: start; }
+.recapitulatif { position: sticky; top: 84px; }   /* sous la barre du haut, collante elle aussi */
+.recapitulatif .plaque { border-radius: var(--rayon-carte) var(--rayon-carte) 0 0; padding: 16px 16px 16px 18px; }
+.recapitulatif dl {
+    margin: 0; padding: 8px 18px 18px;
+    background: var(--panneau); border: 1px solid var(--trait); border-top: 0;
+    border-radius: 0 0 var(--rayon-carte) var(--rayon-carte);
+}
+.recapitulatif dt {
+    margin-top: 14px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--encre-pale);
+}
+.recapitulatif dd { margin: 3px 0 0; font-family: var(--titre); font-size: 18px; }
+.recapitulatif dd.texte { font-family: var(--texte); font-size: 14px; }
+.recapitulatif .jauge { width: 100%; margin: 8px 0 4px; }
+.recapitulatif .alerte { color: var(--brique); font-family: var(--texte); font-size: 13px; font-weight: 600; }
+.recapitulatif .actions { margin-top: 18px; }
+.materiel { list-style: none; margin: 0; padding: 0; }
+.materiel li { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--trait); }
+.materiel li:last-child { border-bottom: 0; }
+.materiel small { display: block; color: var(--encre-pale); }
+.materiel .dispo { font-size: 13px; color: var(--encre-pale); text-align: right; }
+.materiel .dispo .chiffre { font-size: 16px; color: var(--encre); }
+
+/* ---------- 8. Planning ---------- */
+.navigation-jours { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.navigation-jours form { margin: 0; }
+/* Boutons de jour et choix de la date à la même hauteur, sur une seule ligne */
+.navigation-jours .bouton.petit { min-height: 38px; }
+.navigation-jours input { width: auto; height: 38px; }
+.entete-page h1::first-letter { text-transform: uppercase; }
+
+.legende { display: flex; flex-wrap: wrap; gap: 20px; color: var(--encre-douce); font-size: 13px; margin: 0 0 14px; }
+.legende span { display: flex; align-items: center; gap: 7px; }
+.pastille { display: inline-block; width: 14px; height: 14px; border-radius: 3px; }
+.pastille.CONFIRMEE { background: rgba(92, 184, 212, .3); box-shadow: inset 3px 0 0 var(--petrole); }
+.pastille.EN_ATTENTE { background: var(--signal-fond); box-shadow: inset 3px 0 0 var(--signal); }
+.pastille.libre { border: 1px dashed var(--encre-pale); }
+.pastille.maintenant { width: 3px; background: var(--brique); }
+
+.planning {
+    overflow-x: auto;
+    background: var(--panneau); border: 1px solid var(--trait); border-radius: var(--rayon-carte);
+    padding: 30px 16px 14px;   /* 30 px en haut : la place de l'étiquette de l'heure actuelle */
+}
+.planning-contenu { min-width: 880px; }
+.ligne-planning { display: flex; align-items: stretch; }
+.nom-salle { width: 190px; flex-shrink: 0; padding: 6px 12px 6px 0; }
+.nom-salle .plaque { height: 100%; padding: 8px 12px 8px 14px; }
+.nom-salle .plaque .nom { font-size: 16px; }
+.piste {
+    position: relative; flex: 1; min-height: 68px;
+    border-bottom: 1px solid var(--trait);
+    /* une ligne verticale par heure : 12 heures = 12 colonnes */
+    background-image: linear-gradient(to right, rgba(220, 230, 238, .07) 1px, transparent 1px);
+    background-size: calc(100% / 12) 100%;
+}
+.ligne-planning:last-child .piste { border-bottom: 0; }
+.regle .piste { min-height: 26px; background: none; border: 0; }
+.regle .heure { position: absolute; top: 4px; font-family: var(--mono); font-size: 11.5px; color: var(--encre-pale); transform: translateX(-50%); }
+.regle .heure:first-child { transform: none; }
+
+/* Réservation sur le planning : fond teinté et bord gauche franc, comme un agenda moderne */
+.bloc {
+    position: absolute; top: 7px; bottom: 7px;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 4px 9px; overflow: hidden;
+    border-radius: var(--rayon); font-size: 12px; line-height: 1.3;
+}
+.bloc span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bloc .horaire { font-family: var(--titre); font-size: 13px; font-weight: 600; }
+.bloc .auteur { opacity: .75; }
+.bloc.CONFIRMEE, .bloc.EN_ATTENTE { transition: box-shadow .15s, background-color .15s; }
+.bloc.CONFIRMEE:hover, .bloc.EN_ATTENTE:hover { z-index: 1; box-shadow: 0 8px 22px rgba(0, 0, 0, .5); }
+.bloc.CONFIRMEE { background-color: rgba(92, 184, 212, .2); border-left: 3px solid var(--petrole); color: #d9f0f7; }
+.bloc.CONFIRMEE:hover { background-color: rgba(92, 184, 212, .28); }
+.bloc.EN_ATTENTE {
+    color: #f8dfa6; border-left: 3px solid var(--signal);
+    background: repeating-linear-gradient(135deg, rgba(240, 180, 41, .17), rgba(240, 180, 41, .17) 7px,
+                                                  rgba(240, 180, 41, .09) 7px, rgba(240, 180, 41, .09) 14px);
+}
+.bloc.mien { outline: 1px solid rgba(232, 237, 241, .5); outline-offset: -1px; }  /* mes réservations */
+
+/* Créneau libre : un lien vers le formulaire ; app.js y ajoute l'aperçu sous la souris.
+   L'aperçu remplit le créneau sur toute sa hauteur (écart nul) : même rayon que lui. */
+/* overflow visible : l'aperçu doit rester visible quand il arrive d'une autre ligne ;
+   z-index : le créneau survolé passe au-dessus des autres lignes pendant ce trajet */
+.bloc.libre { color: var(--petrole-clair); text-decoration: none; overflow: visible; }
+.bloc.libre:hover { z-index: 3; }
+.bloc.libre .fantome {
+    position: absolute; top: 0; bottom: 0;
+    display: flex; align-items: center; justify-content: center; padding: 0 6px;
+    background: rgba(92, 184, 212, .12); border: 1.5px dashed var(--petrole); border-radius: var(--rayon);
+    font-family: var(--titre); font-size: 13px; font-weight: 600; white-space: nowrap;
+    opacity: 0;
+    /* la courbe monte au-dessus de 1 : l'aperçu dépasse un peu sa nouvelle place puis revient */
+    transition: opacity .12s, left .32s var(--ressort), width .32s var(--ressort), translate .32s var(--ressort);
+}
+.bloc.libre .fantome.immobile { transition: opacity .12s; }   /* posé d'un coup (app.js) */
+.bloc.libre .fantome.efface { transition: none; }   /* l'ancien aperçu, quand le nouveau prend le relais */
+/* Traînée : penché dans le sens du mouvement (--penche, écrit par app.js), puis un léger
+   rebond de l'autre côté avant de se redresser */
+.bloc.libre .fantome.trainee { animation: trainee .36s ease-out; }
+@keyframes trainee {
+    0%   { transform: skewX(var(--penche)); }
+    55%  { transform: skewX(calc(var(--penche) * -0.35)); }
+    100% { transform: none; }
+}
+.bloc.libre:hover .fantome, .bloc.libre:focus-visible .fantome { opacity: 1; }
+.bloc.passe { background: repeating-linear-gradient(45deg, rgba(220, 230, 238, .035), rgba(220, 230, 238, .035) 6px, transparent 6px, transparent 12px); }
+
+/* Ligne « maintenant », placée et déplacée par app.js. « .piste » : la pastille de la légende
+   porte aussi la classe maintenant, et ne doit pas prendre cette position. */
+.piste .maintenant {
+    position: absolute; top: -4px; bottom: 0; width: 2px; z-index: 2;
+    background: var(--brique); pointer-events: none;
+    box-shadow: 0 0 10px rgba(239, 122, 104, .6);
+}
+.piste .maintenant span {
+    position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+    padding: 0 5px; border-radius: 3px;
+    background: var(--brique); color: #2a0b05; font-family: var(--titre); font-size: 12px; font-weight: 600;
+}
+
+/* ---------- 9. Rapports, pages d'erreur ---------- */
+.chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 8px; }
+.chiffres div { padding: 20px 22px; background: var(--panneau); border: 1px solid var(--trait); border-radius: var(--rayon-carte); }
+.chiffres .chiffre { display: block; font-size: 38px; font-weight: 600; line-height: 1.1; }
+.chiffres span:last-child { color: var(--encre-pale); font-size: 13.5px; }
+td .taux { display: flex; align-items: center; gap: 12px; }
+td .taux .chiffre { min-width: 56px; }
+tr.premier td:first-child { box-shadow: inset 3px 0 0 var(--signal); }   /* la salle la plus occupée */
+
+/* Nombre de demandes en attente, à côté de « Demandes » dans le menu */
+.compteur-menu {
+    min-width: 20px; height: 20px; margin-left: 8px; padding: 0 6px;
+    display: inline-grid; place-items: center; border-radius: 10px;
+    background: var(--signal); color: var(--signal-encre);
+    font-family: var(--titre); font-size: 12px; font-weight: 600;
+}
+
+/* En-tête de colonne triable (bouton ajouté par app.js) */
+th button.tri {
+    min-height: 0; padding: 0; gap: 6px;
+    color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit;
+}
+th button.tri:hover { color: var(--encre); }
+th button.tri::after { content: "\2195"; opacity: .4; font-size: 12px; }
+th[aria-sort="ascending"] button.tri::after { content: "\2191"; opacity: 1; color: var(--petrole); }
+th[aria-sort="descending"] button.tri::after { content: "\2193"; opacity: 1; color: var(--petrole); }
+th.nombre button.tri { margin-left: auto; }
+
+/* Champ mot de passe avec le bouton Afficher (ajouté par app.js).
+   Le bouton est à 4 px du bord du champ : son rayon = rayon du champ - 4 px (concentriques). */
+.avec-bouton { position: relative; }
+.avec-bouton input { display: block; padding-right: 84px; } /* block : pas d'espace de ligne sous le champ */
+.avec-bouton button.afficher {
+    --marge: 4px;
+    position: absolute; right: var(--marge); top: 50%; transform: translateY(-50%);
+    min-height: calc(var(--hauteur-champ) - 2 * var(--marge)); padding: 4px 10px; font-size: 13px; color: var(--petrole);
+    border-radius: calc(var(--rayon) - var(--marge));
+}
+.avec-bouton button.afficher:hover { background: var(--petrole-fond); color: var(--petrole-clair); }
+
+/* Pages d'erreur : le code en grand, comme un numéro de salle sur un afficheur */
+.page-erreur { display: flex; align-items: center; gap: 44px; max-width: 760px; margin: 72px auto; }
+.page-erreur .code {
+    padding: 14px 30px; border-radius: 12px;
+    background: #0a0d10; border: 1px solid var(--trait);
+    color: var(--signal); text-shadow: 0 0 24px rgba(240, 180, 41, .45);
+    font-size: 76px; font-weight: 600; line-height: 1;
+}
+.page-erreur p { color: var(--encre-douce); margin: 10px 0 22px; }
+
+/* ---------- 10. Effets de souris et décor du fond ---------- */
+/* Décor : le plan quadrillé du campus, fixé derrière toute la page, avec une lueur bleue en haut.
+   z-index -1 : sous le contenu, mais au-dessus du fond de la page (porté par body). */
+.decor {
+    --case: 48px;                     /* taille d'un carreau du quadrillage */
+    position: fixed; inset: 0; z-index: -1;
+    overflow: hidden; pointer-events: none;
+    background-image:
+        linear-gradient(to right, rgba(220, 230, 238, .045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(220, 230, 238, .045) 1px, transparent 1px),
+        radial-gradient(1100px 480px at 50% -8%, rgba(92, 184, 212, .09), transparent 70%);
+    background-size: var(--case) var(--case), var(--case) var(--case), 100% 100%;
+}
+
+/* Itinéraires : un trait lumineux qui parcourt une ligne du quadrillage, comme le chemin
+   tracé sur un plan de campus. Chaque trait reçoit dans la page (header.jsp) sa ligne,
+   sa durée et son décalage de départ ; un départ négatif le fait commencer en route.
+   Seul transform est animé : le navigateur le fait sans redessiner la page. */
+.itineraire {
+    --trace: rgba(92, 184, 212, .75);
+    position: absolute; top: 0; left: 0;
+    animation: var(--duree) linear var(--depart) infinite;
+}
+.itineraire.signal { --trace: rgba(240, 180, 41, .8); }    /* deux traits jaunes, comme la signalétique */
+.itineraire.horizontal {
+    top: calc(var(--case) * var(--ligne));
+    width: 180px; height: 1px;            /* 1 px : posé exactement sur la ligne du quadrillage */
+    background: linear-gradient(to right, transparent, var(--trace));
+    animation-name: traverser-largeur;
+}
+.itineraire.vertical {
+    left: calc(var(--case) * var(--ligne));
+    width: 1px; height: 180px;
+    background: linear-gradient(to bottom, transparent, var(--trace));
+    animation-name: traverser-hauteur;
+}
+/* La tête du trait : un point qui brille */
+.itineraire::after {
+    content: ""; position: absolute;
+    width: 3px; height: 3px; border-radius: 50%;
+    background: var(--trace); box-shadow: 0 0 8px 1px var(--trace);
+}
+.itineraire.horizontal::after { right: -1px; top: -1px; }
+.itineraire.vertical::after { bottom: -1px; left: -1px; }
+@keyframes traverser-largeur { from { transform: translateX(-200px); } to { transform: translateX(100vw); } }
+@keyframes traverser-hauteur { from { transform: translateY(-200px); } to { transform: translateY(100vh); } }
+
+/* Halo : un carré de 520 px centré sur la souris (--x, --y écrits par effets.js), où le
+   quadrillage est plus marqué et s'efface vers les bords. Le carré se déplace avec transform ;
+   son quadrillage est décalé d'autant (background-position) pour rester aligné sur celui du fond. */
+.decor .halo {
+    position: absolute; top: 0; left: 0;
+    width: 520px; height: 520px;
+    transform: translate(calc(var(--x, 0px) - 260px), calc(var(--y, 0px) - 260px));
+    background-image:
+        linear-gradient(to right, rgba(92, 184, 212, .28) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(92, 184, 212, .28) 1px, transparent 1px),
+        radial-gradient(closest-side, rgba(92, 184, 212, .08), transparent);
+    background-size: var(--case) var(--case), var(--case) var(--case), 100% 100%;
+    background-position:
+        calc(260px - var(--x, 0px)) calc(260px - var(--y, 0px)),
+        calc(260px - var(--x, 0px)) calc(260px - var(--y, 0px)),
+        0 0;
+    mask-image: radial-gradient(closest-side, #000 15%, transparent);
+    opacity: 0; transition: opacity .4s;
+}
+.decor.allume .halo { opacity: 1; }
+
+/* Lumière sur les panneaux : une lueur chaude suit la souris (::before) et le bord s'éclaire
+   près d'elle (::after). --souris-x / --souris-y : position de la souris dans le panneau,
+   écrite par effets.js. La classe .effets n'existe qu'avec une souris (voir effets.js). */
+.effets :is(.carte, .resultats li, .chiffres > div, .tableau-hall, .vide, .tableau, .planning) { position: relative; }
+.effets :is(.carte, .resultats li, .chiffres > div, .tableau-hall, .vide, .tableau, .planning)::before,
+.effets :is(.carte, .resultats li, .chiffres > div, .tableau-hall, .vide, .tableau, .planning)::after {
+    content: ""; position: absolute;
+    border-radius: inherit; pointer-events: none;
+    opacity: 0; transition: opacity .3s;
+}
+.effets :is(.carte, .resultats li, .chiffres > div, .tableau-hall, .vide, .tableau, .planning)::before {
+    inset: 0;
+    background: radial-gradient(360px circle at var(--souris-x, 50%) var(--souris-y, 50%),
+                                rgba(240, 180, 41, .06), transparent 70%);
+}
+/* Le bord : un dégradé dont on ne garde qu'un anneau de 1 px. Le masque est fait de deux
+   couches pleines, l'une limitée au contenu (sans le padding de 1 px) ; « exclude » ne garde
+   que ce qui n'est pas commun aux deux, c'est-à-dire le cadre. Posé sur la bordure (-1 px),
+   l'anneau a exactement le contour du panneau, donc le même rayon (inherit). */
+.effets :is(.carte, .resultats li, .chiffres > div, .tableau-hall, .vide, .tableau, .planning)::after {
+    inset: -1px; padding: 1px;
+    background: radial-gradient(260px circle at calc(var(--souris-x, 50%) + 1px) calc(var(--souris-y, 50%) + 1px),
+                                rgba(240, 180, 41, .6), transparent 70%);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* Tableau et planning défilent en largeur sur petit écran : ce qui dépasse est coupé,
+   donc leur anneau se place juste à l'intérieur de la bordure (1 px plus loin : rayon - 1 px).
+   Sinon l'anneau dépasse de 1 px et fait apparaître des barres de défilement pour rien.
+   « div » : à cause de « .resultats li » dans son :is(), la règle générale ci-dessus pèse
+   2 classes + 2 balises (avec ::after) ; « div » donne le même poids, et la règle placée
+   plus bas l'emporte. */
+.effets div:is(.tableau, .planning)::after { inset: 0; border-radius: calc(var(--rayon-carte) - 1px); }
+.effets :is(.carte, .resultats li, .chiffres > div, .tableau-hall, .vide, .tableau, .planning):hover::before,
+.effets :is(.carte, .resultats li, .chiffres > div, .tableau-hall, .vide, .tableau, .planning):hover::after { opacity: 1; }
+
+/* Cartes inclinées (petits panneaux) : --incl-x / --incl-y sont écrits par effets.js.
+   perspective : plus la valeur est petite, plus la profondeur se voit. En partant, la souris
+   laisse la carte revenir à plat en douceur. */
+.effets .incline {
+    transform: perspective(900px) rotateX(var(--incl-x, 0deg)) rotateY(var(--incl-y, 0deg));
+    transition: transform .6s var(--sortie);
+}
+.effets .incline:hover { transition-duration: .12s; }
+
+/* Boutons aimantés : le bouton se décale de (--aimant-x, --aimant-y), écrits par effets.js,
+   en gardant le soulèvement de 1 px du survol (partie 4). Pendant le survol il suit vite ;
+   au départ de la souris il revient avec la courbe --ressort, qui dépasse un peu puis revient. */
+.effets .aimant {
+    transition: background .15s, border-color .15s, color .15s,
+                box-shadow .2s var(--sortie), transform .6s var(--ressort);
+}
+.effets .aimant:hover:not(:disabled) {
+    transform: translate(var(--aimant-x, 0px), calc(var(--aimant-y, 0px) - 1px));
+    transition: background .15s, border-color .15s, color .15s,
+                box-shadow .2s var(--sortie), transform .15s var(--sortie);
+}
+.effets .aimant:active:not(:disabled) {
+    transform: translate(var(--aimant-x, 0px), var(--aimant-y, 0px));
+    transition-duration: .05s;
+}
+
+/* ---------- 11. Mouvement réduit, petits écrans ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+        animation: none !important;
+        transition: none !important;
+    }
+    .itineraire { display: none; }   /* les autres effets ne sont pas activés, voir effets.js */
+}
+
+@media (max-width: 900px) {
+    .barre { flex-wrap: wrap; gap: 0 16px; padding: 10px 16px 0; }
+    .barre nav { order: 3; flex-basis: 100%; overflow-x: auto; }
+    .barre nav a { padding: 12px 10px; }
+    .barre nav a::after { left: 10px; right: 10px; }
+    .compte { margin-left: auto; }
+    .compte-nom small { display: none; }
+    html { scroll-padding-top: 120px; }
+    main { padding: 28px 16px 56px; }
+    .accueil, .reservation, .grille-formulaire.trois-colonnes { grid-template-columns: 1fr; }
+    .accueil { gap: 32px; }
+    .grille-formulaire .actions.en-ligne { margin-top: 24px; }
+    .recapitulatif { position: static; }
+    .resultats li { grid-template-columns: 1fr; gap: 12px; }
+    .nom-salle { width: 150px; }
+    .page-erreur { flex-direction: column; align-items: flex-start; gap: 20px; margin: 24px 0; }
+    .notifications { top: 12px; right: 12px; width: calc(100vw - 24px); }
+}
+
+@media (max-width: 560px) {
+    h1 { font-size: 28px; }
+    .carte { padding: 20px; }
+    .tableau-hall { padding: 20px 18px 10px; }
+    .compte-nom { display: none; }
+    /* Matériel : le nom sur sa propre ligne, le stock et le compteur alignés en dessous */
+    .materiel li { grid-template-columns: 1fr auto; gap: 8px 16px; }
+    .materiel li > span:first-child { grid-column: 1 / -1; }
+    .materiel .dispo { text-align: left; }
+    /* Planning : le nombre de places passe sous le nom, qui garde toute la largeur de la plaque */
+    .nom-salle .plaque { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; }
+}
