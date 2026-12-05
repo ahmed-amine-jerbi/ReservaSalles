@@ -84,6 +84,8 @@ Utilisateur 1 ────< Reservation >──── 1 Salle
 |--------------------------|-------------------------------------------------------------------|
 | Mots de passe volés      | BCrypt (`AuthService`), jamais stockés en clair ni en session     |
 | Accès non autorisé       | `AuthFilter` : session obligatoire, rôle admin pour `/admin/*` et `/api/*` |
+| Contournement par l'URL (`/static/../admin`) | `AuthFilter` décide sur le chemin normalisé par Tomcat (`getServletPath()` + `getPathInfo()`), pas sur l'URL brute |
+| Compte désactivé ou rôle retiré pendant une session | `AuthFilter` relit le compte en base à chaque requête : session fermée si désactivé, rôle mis à jour sinon |
 | Injection SQL            | uniquement des requêtes JPQL avec paramètres nommés (`:debut`)    |
 | XSS                      | `<c:out>` pour tout texte saisi ; scriptlets interdites (web.xml) |
 | Vol / fixation de session| `changeSessionId()` à la connexion, cookie HttpOnly et SameSite=Lax |

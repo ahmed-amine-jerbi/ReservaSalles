@@ -40,7 +40,7 @@ montrer pendant la soutenance. Les chemins partent de
 | | bons codes HTTP | 200, 201 + `Location`, 204, 400, 401, 403, 404, 409 | — |
 | | requêtes de test | `tests-api/tester-api-salles.cmd` (curl, 14 tests) et `tests-api/RéservaSalles-API.postman_collection.json` | — |
 | Sécurité | authentification, BCrypt | `service/AuthService` (`BCrypt.checkpw`, `hashpw`) ; colonne `mot_de_passe` = `$2a$10$…` | `SELECT email, mot_de_passe FROM utilisateur;` |
-| | ≥ 2 rôles contrôlés par le filtre | `AuthFilter` : `/admin/*` et `/api/*` réservés à l'administrateur | utilisateur qui ouvre `/admin/salles` → page 403 |
+| | ≥ 2 rôles contrôlés par le filtre | `AuthFilter` : `/admin/*` et `/api/*` réservés à l'administrateur ; décision sur le chemin normalisé (`getServletPath()` + `getPathInfo()`) ; compte relu en base à chaque requête (`AuthService.compteActif`) | utilisateur qui ouvre `/admin/salles` → page 403 ; `curl --path-as-is .../static/../admin/salles` sans session → 302 vers `/login` ; désactiver un compte connecté → sa requête suivante renvoie vers `/login` |
 | | requêtes paramétrées | uniquement `:parametre` + `setParameter`, aucune concaténation de valeurs | — |
 | | XSS | `c:out` + scriptlets interdites | voir JSP ci-dessus |
 | Spring Boot (B) | service indépendant, ≥ 3 GET, Spring Data JPA, même base | `web/StatistiquesController` (3 GET), `repository/` (interfaces `JpaRepository`), même base `reservasalles` | page Rapports, ou les URL de la partie B dans un navigateur |
