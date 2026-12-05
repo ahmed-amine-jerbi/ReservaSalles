@@ -10,6 +10,13 @@ Réservation de salles et d'équipements pour une école. C'est mon projet du mo
 
 L'architecture et le parcours complet d'une requête sont dans [docs/architecture.md](docs/architecture.md).
 
+![Réserver un créneau libre depuis le planning, puis la validation de la demande par l'administrateur](docs/images/reservasalles-preview.webp)
+
+<p>
+  <img alt="Le planning du lundi : les salles en lignes, les heures en colonnes, les réservations confirmées et celles en attente de validation." src="docs/images/reservasalles-planning.png" width="49%">
+  <img alt="Les rapports d'occupation : heures réservées, taux d'occupation moyen, salle la plus occupée, puis le taux de chaque salle." src="docs/images/reservasalles-reports.png" width="49%">
+</p>
+
 ## Prérequis
 
 - JDK 17, avec `JAVA_HOME` défini.
