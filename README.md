@@ -12,6 +12,8 @@ L'architecture et le parcours complet d'une requête sont dans [docs/architectur
 
 ![Réserver un créneau libre depuis le planning, puis la validation de la demande par l'administrateur](docs/images/reservasalles-preview.webp)
 
+https://github.com/user-attachments/assets/3a28d539-adb8-43b4-b9d0-35ac243bf89a
+
 <p>
   <img alt="Le planning du lundi : les salles en lignes, les heures en colonnes, les réservations confirmées et celles en attente de validation." src="docs/images/reservasalles-planning.png" width="49%">
   <img alt="Les rapports d'occupation : heures réservées, taux d'occupation moyen, salle la plus occupée, puis le taux de chaque salle." src="docs/images/reservasalles-reports.png" width="49%">
