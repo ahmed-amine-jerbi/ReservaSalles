@@ -67,7 +67,7 @@ deux `pom.xml` et `static/vendor/` :
 | Attendu                                       | Préparé                                                   |
 |-----------------------------------------------|-----------------------------------------------------------|
 | PostgreSQL, Tomcat et B démarrés avant        | `scripts/` (ou Docker en une commande)                    |
-| jeu de données déjà chargé                    | `database/seed.sql` : 5 comptes, 8 salles, 6 équipements, ~120 réservations datées par rapport au jour J |
+| jeu de données déjà chargé                    | `database/seed.sql` : 5 comptes, 8 salles, 6 équipements, ~400 réservations datées par rapport au jour J : emploi du temps du lundi au vendredi jusqu'au 1er février 2027 au moins, week-ends libres |
 | démonstration des deux profils                | scénarios ci-dessous                                      |
 | schéma d'architecture                         | `docs/architecture.md`                                    |
 
@@ -131,7 +131,7 @@ résultat attendu.
 3. *Planning* → jour ouvré suivant : survoler une ligne, cliquer sur « Réserver » dans un
    créneau libre → le formulaire est rempli (salle, date, heures).
 4. Mettre plus de participants que la capacité → refus « capacité ».
-5. Le jour J+2, Amphi A de 10 h à 12 h est déjà demandé (en attente). Choisir Amphi A ce
+5. Le 2e jour ouvré après le chargement (week-ends sautés), Amphi A de 10 h à 12 h est déjà demandé (en attente). Choisir Amphi A ce
    jour-là, de 11 h à 13 h → refus « … est déjà réservée sur ce créneau ». Dans *Mes réservations*,
    rien n'a été ajouté (rollback).
 6. Le même jour, une autre salle de 10 h à 12 h : les micros sans fil affichent

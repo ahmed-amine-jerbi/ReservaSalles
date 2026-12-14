@@ -37,20 +37,32 @@ INSERT INTO equipement (id, nom, description, quantite_totale) VALUES
  (5, 'Caméra de visioconférence',  'Grand angle, micro intégré',        2),
  (6, 'Tableau blanc mobile',       'Avec feutres et brosse',            3);
 
--- debut/fin : jour (CURRENT_DATE + n) + heure. date_creation : quelques jours avant.
+-- Les week-ends restent libres. jour_ouvre(n) donne le n-ième jour de semaine (lundi à
+-- vendredi) après aujourd'hui, ou avant si n est négatif : jour_ouvre(1) un vendredi donne le
+-- lundi suivant. Fonction temporaire (schéma pg_temp) : elle disparaît à la fin du script.
+CREATE FUNCTION pg_temp.jour_ouvre(n integer) RETURNS date LANGUAGE sql AS $$
+    SELECT d::date
+    FROM generate_series(CURRENT_DATE - 60, CURRENT_DATE + 60, INTERVAL '1 day') AS d
+    WHERE EXTRACT(ISODOW FROM d) < 6
+      AND ((n > 0 AND d > CURRENT_DATE) OR (n < 0 AND d < CURRENT_DATE))
+    ORDER BY abs(d::date - CURRENT_DATE)
+    OFFSET abs(n) - 1 LIMIT 1
+$$;
+
+-- debut/fin : jour ouvré n + heure. date_creation : quelques jours avant (week-end compris).
 INSERT INTO reservation (id, utilisateur_id, salle_id, debut, fin, nb_participants, motif, statut, date_creation) VALUES
- ( 1, 2, 3, CURRENT_DATE - 7 + TIME '09:00', CURRENT_DATE - 7 + TIME '11:00',  28, 'Cours de bases de données',          'CONFIRMEE',  CURRENT_DATE - 12 + TIME '10:15'),
- ( 2, 3, 1, CURRENT_DATE - 5 + TIME '14:00', CURRENT_DATE - 5 + TIME '17:00', 120, 'Conférence métiers du numérique',    'CONFIRMEE',  CURRENT_DATE - 15 + TIME '08:40'),
- ( 3, 2, 5, CURRENT_DATE - 3 + TIME '08:00', CURRENT_DATE - 3 + TIME '12:00',  22, 'TP Développement JEE',               'CONFIRMEE',  CURRENT_DATE - 9  + TIME '16:05'),
- ( 4, 3, 7, CURRENT_DATE - 2 + TIME '10:00', CURRENT_DATE - 2 + TIME '11:00',   8, 'Réunion du club robotique',          'ANNULEE',    CURRENT_DATE - 6  + TIME '11:30'),
- ( 5, 4, 2, CURRENT_DATE - 1 + TIME '13:00', CURRENT_DATE - 1 + TIME '15:00',  90, 'Examen de statistiques',             'CONFIRMEE',  CURRENT_DATE - 10 + TIME '09:00'),
- ( 6, 2, 4, CURRENT_DATE + 1 + TIME '09:00', CURRENT_DATE + 1 + TIME '11:00',  25, 'Révision Développement JEE',         'CONFIRMEE',  CURRENT_DATE - 4  + TIME '14:20'),
- ( 7, 3, 1, CURRENT_DATE + 2 + TIME '10:00', CURRENT_DATE + 2 + TIME '12:00', 130, 'Journée portes ouvertes',            'EN_ATTENTE', CURRENT_DATE - 1  + TIME '17:45'),
- ( 8, 4, 6, CURRENT_DATE + 2 + TIME '14:00', CURRENT_DATE + 2 + TIME '16:00',  18, 'Atelier Spring Boot',                'EN_ATTENTE', CURRENT_DATE - 1  + TIME '09:10'),
- ( 9, 2, 7, CURRENT_DATE + 3 + TIME '09:00', CURRENT_DATE + 3 + TIME '10:30',  10, 'Soutenance de stage',                'EN_ATTENTE', CURRENT_DATE - 2  + TIME '13:00'),
- (10, 3, 3, CURRENT_DATE + 4 + TIME '08:00', CURRENT_DATE + 4 + TIME '10:00',  30, 'Cours de marketing digital',         'REFUSEE',    CURRENT_DATE - 3  + TIME '15:30'),
- (11, 4, 2, CURRENT_DATE + 6 + TIME '15:00', CURRENT_DATE + 6 + TIME '18:00',  80, 'Club théâtre : répétition générale', 'CONFIRMEE',  CURRENT_DATE - 2  + TIME '10:00'),
- (12, 2, 5, CURRENT_DATE + 7 + TIME '14:00', CURRENT_DATE + 7 + TIME '17:00',  20, 'Hackathon ESEN',                     'EN_ATTENTE', CURRENT_DATE - 1  + TIME '19:20');
+ ( 1, 2, 3, pg_temp.jour_ouvre(-7) + TIME '09:00', pg_temp.jour_ouvre(-7) + TIME '11:00',  28, 'Cours de bases de données',          'CONFIRMEE',  CURRENT_DATE - 12 + TIME '10:15'),
+ ( 2, 3, 1, pg_temp.jour_ouvre(-5) + TIME '14:00', pg_temp.jour_ouvre(-5) + TIME '17:00', 120, 'Conférence métiers du numérique',    'CONFIRMEE',  CURRENT_DATE - 15 + TIME '08:40'),
+ ( 3, 2, 5, pg_temp.jour_ouvre(-3) + TIME '08:00', pg_temp.jour_ouvre(-3) + TIME '12:00',  22, 'TP Développement JEE',               'CONFIRMEE',  CURRENT_DATE - 9  + TIME '16:05'),
+ ( 4, 3, 7, pg_temp.jour_ouvre(-2) + TIME '10:00', pg_temp.jour_ouvre(-2) + TIME '11:00',   8, 'Réunion du club robotique',          'ANNULEE',    CURRENT_DATE - 6  + TIME '11:30'),
+ ( 5, 4, 2, pg_temp.jour_ouvre(-1) + TIME '13:00', pg_temp.jour_ouvre(-1) + TIME '15:00',  90, 'Examen de statistiques',             'CONFIRMEE',  CURRENT_DATE - 10 + TIME '09:00'),
+ ( 6, 2, 4, pg_temp.jour_ouvre(1) + TIME '09:00', pg_temp.jour_ouvre(1) + TIME '11:00',  25, 'Révision Développement JEE',         'CONFIRMEE',  CURRENT_DATE - 4  + TIME '14:20'),
+ ( 7, 3, 1, pg_temp.jour_ouvre(2) + TIME '10:00', pg_temp.jour_ouvre(2) + TIME '12:00', 130, 'Journée portes ouvertes',            'EN_ATTENTE', CURRENT_DATE - 1  + TIME '17:45'),
+ ( 8, 4, 6, pg_temp.jour_ouvre(2) + TIME '14:00', pg_temp.jour_ouvre(2) + TIME '16:00',  18, 'Atelier Spring Boot',                'EN_ATTENTE', CURRENT_DATE - 1  + TIME '09:10'),
+ ( 9, 2, 7, pg_temp.jour_ouvre(3) + TIME '09:00', pg_temp.jour_ouvre(3) + TIME '10:30',  10, 'Soutenance de stage',                'EN_ATTENTE', CURRENT_DATE - 2  + TIME '13:00'),
+ (10, 3, 3, pg_temp.jour_ouvre(4) + TIME '08:00', pg_temp.jour_ouvre(4) + TIME '10:00',  30, 'Cours de marketing digital',         'REFUSEE',    CURRENT_DATE - 3  + TIME '15:30'),
+ (11, 4, 2, pg_temp.jour_ouvre(6) + TIME '15:00', pg_temp.jour_ouvre(6) + TIME '18:00',  80, 'Club théâtre : répétition générale', 'CONFIRMEE',  CURRENT_DATE - 2  + TIME '10:00'),
+ (12, 2, 5, pg_temp.jour_ouvre(7) + TIME '14:00', pg_temp.jour_ouvre(7) + TIME '17:00',  20, 'Hackathon ESEN',                     'EN_ATTENTE', CURRENT_DATE - 1  + TIME '19:20');
 
 INSERT INTO ligne_equipement (reservation_id, equipement_id, quantite) VALUES
  ( 1, 1, 1),
@@ -71,18 +83,27 @@ SELECT setval(pg_get_serial_sequence('equipement', 'id'), (SELECT MAX(id) FROM e
 SELECT setval(pg_get_serial_sequence('reservation', 'id'), (SELECT MAX(id) FROM reservation));
 SELECT setval(pg_get_serial_sequence('ligne_equipement', 'id'), (SELECT MAX(id) FROM ligne_equipement));
 
--- Emploi du temps régulier (confirmé) : cinq cours chaque jour de semaine, dont deux aussi
--- le samedi, de deux semaines avant à deux semaines après aujourd'hui.
--- generate_series produit la liste des jours ; EXTRACT(ISODOW) vaut 6 le samedi et 7 le dimanche.
+-- Emploi du temps régulier (confirmé), du lundi au vendredi, de deux semaines avant
+-- aujourd'hui jusqu'au 1er février 2027 (au moins deux semaines après aujourd'hui).
+-- Samedi et dimanche restent libres. generate_series produit la liste des jours ;
+-- EXTRACT(ISODOW) vaut 1 le lundi ... 5 le vendredi, et chaque cours liste ses jours.
+-- Les horaires évitent les réservations de démonstration ci-dessus (aucun chevauchement).
 INSERT INTO reservation (utilisateur_id, salle_id, debut, fin, nb_participants, motif, statut, date_creation)
 SELECT cours.utilisateur_id, cours.salle_id, jour + cours.debut, jour + cours.fin,
        cours.participants, cours.motif, 'CONFIRMEE', CURRENT_DATE - 30 + TIME '09:00'
-FROM generate_series(CURRENT_DATE - 14, CURRENT_DATE + 14, INTERVAL '1 day') AS jour,
-     (VALUES (4, 2, TIME '08:30', TIME '10:30', 85, 'Cours magistral d''économie',    FALSE),
-             (3, 4, TIME '14:00', TIME '17:00', 28, 'Cours de comptabilité',          FALSE),
-             (2, 6, TIME '10:00', TIME '12:00', 18, 'TP bureautique',                 TRUE),
-             (4, 3, TIME '13:00', TIME '15:00', 32, 'Cours d''anglais des affaires',  TRUE),
-             (3, 5, TIME '17:30', TIME '19:30', 15, 'Club de programmation',          FALSE)
-     ) AS cours (utilisateur_id, salle_id, debut, fin, participants, motif, samedi)
-WHERE EXTRACT(ISODOW FROM jour) < 6
-   OR (EXTRACT(ISODOW FROM jour) = 6 AND cours.samedi);
+FROM generate_series(CURRENT_DATE - 14, GREATEST(CURRENT_DATE + 14, DATE '2027-02-01'),
+                     INTERVAL '1 day') AS jour,
+     (VALUES (4, 2, TIME '08:30', TIME '10:30', 85,  'Cours magistral d''économie',          ARRAY[1, 2, 3, 4, 5]),
+             (3, 4, TIME '14:00', TIME '17:00', 28,  'Cours de comptabilité',                ARRAY[1, 2, 3, 4, 5]),
+             (2, 6, TIME '10:00', TIME '12:00', 18,  'TP bureautique',                       ARRAY[1, 2, 3, 4, 5]),
+             (4, 3, TIME '13:00', TIME '15:00', 32,  'Cours d''anglais des affaires',        ARRAY[1, 2, 3, 4, 5]),
+             (3, 5, TIME '17:30', TIME '19:30', 15,  'Club de programmation',                ARRAY[1, 2, 3, 4, 5]),
+             (4, 1, TIME '08:00', TIME '09:30', 120, 'Cours magistral de droit des affaires', ARRAY[1, 3]),
+             (3, 2, TIME '11:00', TIME '12:30', 90,  'Cours magistral de microéconomie',     ARRAY[2, 4]),
+             (2, 3, TIME '15:30', TIME '17:30', 30,  'TD de mathématiques financières',      ARRAY[1, 2, 3, 4, 5]),
+             (4, 4, TIME '12:00', TIME '13:30', 26,  'TD de gestion de projet',              ARRAY[2, 4]),
+             (2, 5, TIME '12:30', TIME '14:00', 22,  'TP de programmation Java',             ARRAY[1, 3, 5]),
+             (3, 6, TIME '16:30', TIME '18:30', 18,  'TP réseaux',                           ARRAY[1, 3]),
+             (4, 7, TIME '14:00', TIME '15:30', 10,  'Réunion pédagogique',                  ARRAY[2, 5])
+     ) AS cours (utilisateur_id, salle_id, debut, fin, participants, motif, jours)
+WHERE EXTRACT(ISODOW FROM jour) = ANY (cours.jours);
