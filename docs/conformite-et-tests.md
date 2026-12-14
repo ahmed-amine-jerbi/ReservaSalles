@@ -19,7 +19,7 @@ montrer pendant la soutenance. Les chemins partent de
 
 | Notion | Exigence | Où dans le code | Comment le montrer |
 |---|---|---|---|
-| Environnement | JDK 17, Maven, Tomcat 10.1, PostgreSQL | `pom.xml` (`<maven.compiler.release>17`), `mvnw.cmd`, imports `jakarta.*` | `java -version`, page Tomcat, pgAdmin |
+| Environnement | JDK 17, Maven, Tomcat 10.1, PostgreSQL | `pom.xml` (`<maven.compiler.release>17`), `mvnw.cmd`, imports `jakarta.*` | `"%JAVA_HOME%\bin\java" -version` (JDK 17 : c'est lui que Tomcat et `mvnw` utilisent), page Tomcat, pgAdmin |
 | Multi-tiers | 3 couches en packages | `servlets/` + `rest/` (présentation), `service/` (métier), `dao/` + `model/` (données) | schéma de `docs/architecture.md` |
 | Servlets | ≥ 3 contrôleurs | 12 Servlets (`servlets/`, `servlets/admin/`) | — |
 | | filtre d'authentification | `servlets/AuthFilter` (déclaré dans `web.xml`) | ouvrir `/reservasalles/salles` sans être connecté → page de connexion |
@@ -45,6 +45,22 @@ montrer pendant la soutenance. Les chemins partent de
 | | XSS | `c:out` + scriptlets interdites | voir JSP ci-dessus |
 | Spring Boot (B) | service indépendant, ≥ 3 GET, Spring Data JPA, même base | `web/StatistiquesController` (3 GET), `repository/` (interfaces `JpaRepository`), même base `reservasalles` | page Rapports, ou les URL de la partie B dans un navigateur |
 | Docker | **facultatif** | `docker-compose.yml` + un `Dockerfile` par partie | section 3 ci-dessous |
+
+### Bibliothèques utilisées (section 6)
+
+L'énoncé demande que chaque bibliothèque puisse être présentée. Liste complète, d'après les
+deux `pom.xml` et `static/vendor/` :
+
+| Bibliothèque | Version | Partie | Rôle dans le projet |
+|---|---|---|---|
+| Jakarta Servlet API | 6.0.0 | A | Servlets, filtres, session (fournie par Tomcat, scope `provided`) |
+| Jakarta JSTL (API + implémentation) | 3.0.x | A | `c:forEach`, `c:if`, `c:choose`, `c:out`, `c:url` dans les JSP |
+| Hibernate ORM + HikariCP | 7.4.17 | A | implémentation de JPA ; HikariCP garde un petit groupe de connexions ouvertes |
+| Pilote JDBC PostgreSQL | 42.7.15 | A et B | connexion à la base `reservasalles` |
+| Jersey (servlet, hk2, json-binding) | 3.1.12 | A | implémentation de JAX-RS pour `/api/salles` ; json-binding convertit objets ↔ JSON |
+| jBCrypt | 0.4 | A | hachage des mots de passe (`BCrypt.hashpw`, `BCrypt.checkpw`) |
+| Spring Boot (webmvc, data-jpa) | 4.2.0 | B | serveur web intégré, contrôleur REST, dépôts Spring Data JPA |
+| GSAP | 3.12 | A (navigateur) | animations d'entrée des pages, copiées dans `static/vendor/` ; l'application marche sans |
 
 ### Soutenance (section 5)
 
