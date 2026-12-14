@@ -1,183 +1,181 @@
+> Version française : [README.fr.md](README.fr.md)
+
 # RéservaSalles
 
-Réservation de salles et d'équipements pour une école. C'est mon projet du module
-« Développement JEE » (ESEN, 3BIS, 2026-2027), en deux parties comme le demande l'énoncé :
+A web application for booking rooms and equipment in a school, with an approval step for the administrator and occupancy reports.
 
-- `reservasalles-web/` (partie A) : l'application web sur Tomcat 10.1, avec Servlets, JSP/JSTL,
-  JPA/Hibernate et une API REST JAX-RS.
-- `reservasalles-stats/` (partie B) : un service Spring Boot séparé, en lecture seule, qui calcule
-  les statistiques sur la même base PostgreSQL. La page Rapports de l'administrateur l'appelle en HTTP.
-
-L'architecture et le parcours complet d'une requête sont dans [docs/architecture.md](docs/architecture.md).
-
-![Réserver un créneau libre depuis le planning, puis la validation de la demande par l'administrateur](docs/images/reservasalles-preview.webp)
+![Booking a free slot from the schedule, then the administrator approving the request](docs/images/reservasalles-preview.webp)
 
 https://github.com/user-attachments/assets/3a28d539-adb8-43b4-b9d0-35ac243bf89a
 
 <p>
-  <img alt="Le planning du lundi : les salles en lignes, les heures en colonnes, les réservations confirmées et celles en attente de validation." src="docs/images/reservasalles-planning.png" width="49%">
-  <img alt="Les rapports d'occupation : heures réservées, taux d'occupation moyen, salle la plus occupée, puis le taux de chaque salle." src="docs/images/reservasalles-reports.png" width="49%">
+  <img alt="Monday's schedule: rooms as rows, hours as columns, with confirmed bookings and bookings waiting for approval." src="docs/images/reservasalles-planning.png" width="49%">
+  <img alt="Occupancy reports: hours booked, average occupancy rate, the busiest room, then the rate for each room." src="docs/images/reservasalles-reports.png" width="49%">
 </p>
 
-## Prérequis
+I built this as my project for the Jakarta EE development course at ESEN (3BIS, 2026-2027). The assignment asked for two parts: a web application on Tomcat, and a separate Spring Boot service on the same database. The interface, the code identifiers and the documents in `docs/` are in French, because the project is graded in French.
 
-- JDK 17, avec `JAVA_HOME` défini.
-- PostgreSQL 14+ sur le port 5432.
-- Tomcat 10.1 installé dans `C:\tomcat10` (port 8080).
-- Pas besoin d'installer Maven : chaque projet a son wrapper `mvnw.cmd`.
+## The problem
 
-La base s'appelle `reservasalles`, avec un rôle du même nom (mot de passe `reservasalles`). À créer
-une seule fois, en tant que `postgres` :
+A school shares a small number of rooms and a small stock of equipment between teachers, students and clubs. When bookings are handled by hand, four things go wrong:
 
-```sql
-CREATE ROLE reservasalles LOGIN PASSWORD 'reservasalles';
-CREATE DATABASE reservasalles OWNER reservasalles ENCODING 'UTF8';
+- two groups are given the same room at the same time;
+- a group is given a room that is too small for it;
+- the same projector or microphone is promised to two events in the same hour;
+- nobody can see how much each room is used.
+
+RéservaSalles refuses the first three at the moment of the request and reports on the fourth.
+
+## What the application does
+
+### User
+
+- Sees the schedule for a day, one row per room, from 08:00 to 20:00, and clicks a free slot to open the booking form with the room, date and hours already filled in.
+- Searches for the rooms that are free for a date, a time range and a number of participants.
+- Books a room with equipment. The form shows how many units of each item are left for that slot.
+- Follows requests in "Mes réservations" and cancels one until its start time.
+
+### Administrator
+
+- Approves or refuses pending requests. A booking goes from `EN_ATTENTE` to `CONFIRMEE` or `REFUSEE`; the author can set it to `ANNULEE`.
+- Manages rooms, equipment stock and accounts (create, deactivate, change role).
+- Sees the purpose and author of every booking on the schedule.
+- Reads the reports: occupancy rate per room over a period, and the most requested equipment.
+- Uses a JSON API on rooms (`/api/salles`: GET, POST, PUT, DELETE), reserved for the administrator role.
+
+The login page also shows which rooms are free right now and until what time the others are taken, like the board in the hall of a building.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    browser["Browser"]
+    client["curl / Postman"]
+
+    subgraph web["Tomcat 10.1 application (reservasalles-web, port 8080)"]
+        filters["Filters: EncodingFilter, AuthFilter"]
+        servlets["Servlets and JSP/JSTL views"]
+        api["JAX-RS API: /api/salles"]
+        services["Services: business rules and transactions"]
+        dao["DAO and JPA entities (Hibernate)"]
+    end
+
+    stats["Spring Boot stats service (reservasalles-stats, port 8081)"]
+    db[("PostgreSQL database: reservasalles")]
+
+    browser -->|"HTML"| filters
+    client -->|"JSON"| filters
+    filters --> servlets
+    filters --> api
+    servlets --> services
+    api --> services
+    services --> dao
+    dao -->|"read and write"| db
+    services -->|"HTTP GET, JSON"| stats
+    stats -->|"read only"| db
 ```
 
-## Lancer la démo
+Each layer calls only the layer below it. A servlet never touches the `EntityManager`, and a DAO holds no business rule. The data model has five entities: `Utilisateur`, `Salle`, `Equipement`, `Reservation` and `LigneEquipement` (one equipment item and a quantity on one booking).
 
-Depuis le dossier `scripts/` :
+| Part | Technology |
+|---|---|
+| Web application | Java 17, Servlet 6.0, JSP and JSTL, on Tomcat 10.1 |
+| Persistence | JPA with Hibernate 7.4, JPQL queries with named parameters |
+| REST API | JAX-RS with Jersey 3.1, JSON-B |
+| Stats service | Spring Boot 4.2, Spring Web MVC, Spring Data JPA |
+| Database | PostgreSQL, tables created by [database/schema.sql](database/schema.sql) |
+| Passwords | BCrypt (jBCrypt 0.4) |
+| Front end | One CSS file, plain JavaScript, GSAP 3.12 stored in the repo |
+| Build and run | Maven wrapper in each module, Docker Compose |
 
-1. `reinitialiser-base.cmd` recrée les tables (`database/schema.sql`) et charge le jeu de démo
-   (`database/seed.sql`). Attention, il efface toutes les données de la base. Les dates du jeu de
-   démo sont calculées à partir du jour courant, donc il y a toujours des réservations passées, à
-   venir et en attente. Le script appelle le `psql` de PostgreSQL 19
-   (`C:\Program Files\PostgreSQL\19\bin`) : avec une autre version, corrigez la variable `PSQL`.
-2. Démarrer Tomcat (`C:\tomcat10\bin\startup.bat`), puis lancer `deployer-web.cmd`, qui compile la
-   partie A et copie `reservasalles.war` dans `C:\tomcat10\webapps`.
-3. `demarrer-stats.cmd` démarre la partie B sur le port 8081. Laissez la fenêtre ouverte.
-4. Ouvrir <http://localhost:8080/reservasalles>.
+[docs/architecture.md](docs/architecture.md) (in French) has the layer diagram, the data model, the path of a booking request through the code and the list of security measures.
 
-### Avec Docker (facultatif)
+## Technical challenges
 
-Avec Docker Desktop démarré, depuis la racine du projet :
+### Two people request the same room at the same moment
+
+Checking for an overlap and then inserting is not safe on its own. Two requests can both run the check before either one inserts, and both pass.
+
+I put every check and the insert in one database transaction, and the transaction starts by locking the room's row. [`SalleDao.trouverEtVerrouiller`](reservasalles-web/src/main/java/tn/esen/reservasalles/dao/SalleDao.java) reads the room with `LockModeType.PESSIMISTIC_WRITE`, which is `SELECT ... FOR UPDATE` in PostgreSQL, so a second request for the same room waits until the first one commits or rolls back. Then [`ReservationService.creer`](reservasalles-web/src/main/java/tn/esen/reservasalles/service/ReservationService.java) checks that the room is active, that it holds the number of participants, and that no pending or confirmed booking overlaps the slot ([`ReservationDao.compterChevauchements`](reservasalles-web/src/main/java/tn/esen/reservasalles/dao/ReservationDao.java)).
+
+If a rule fails, the service throws `RegleMetierException`. [`JpaUtil.dansUneTransaction`](reservasalles-web/src/main/java/tn/esen/reservasalles/dao/JpaUtil.java) rolls back and closes the `EntityManager`, and nothing is saved.
+
+### Equipment stock depends on the time slot
+
+A school with 3 wireless microphones can lend them to a morning event and again to an afternoon event. Stock is a quantity per slot, so a simple counter on the item is wrong.
+
+For each requested item, `ReservationService.ajouterEquipements` locks the item's row ([`EquipementDao.trouverEtVerrouiller`](reservasalles-web/src/main/java/tn/esen/reservasalles/dao/EquipementDao.java)), then `EquipementDao.quantiteReservee` sums the quantities held by pending and confirmed bookings that overlap the slot. That query joins equipment lines to their bookings. The request is refused if it asks for more than the total minus that sum. This runs in the same transaction as the room checks, so a booking is saved with all its equipment or not saved.
+
+### A second service on the same database that cannot write
+
+The reports come from a separate Spring Boot service. It reads the tables that the web application owns, and a bug there must not be able to change a booking.
+
+I closed the write path at three levels. The connection pool opens read-only connections and Hibernate only validates the schema ([application.properties](reservasalles-stats/src/main/resources/application.properties): `spring.datasource.hikari.read-only=true`, `spring.jpa.hibernate.ddl-auto=validate`). The four entities in [stats/model](reservasalles-stats/src/main/java/tn/esen/reservasalles/stats/model) are marked `@Immutable`. [`StatistiquesService`](reservasalles-stats/src/main/java/tn/esen/reservasalles/stats/service/StatistiquesService.java) is annotated `@Transactional(readOnly = true)`.
+
+On the web side, [`RapportService`](reservasalles-web/src/main/java/tn/esen/reservasalles/service/RapportService.java) calls the service with `java.net.http.HttpClient`, with a 3 second connection timeout and a 5 second request timeout. If the service is down, the Reports page shows an error message and the rest of the application keeps working.
+
+### Access rights that change during a session
+
+A session created at login can outlive the rights it was given: an administrator may deactivate the account or remove the admin role while the session is still open.
+
+[`AuthFilter.doFilter`](reservasalles-web/src/main/java/tn/esen/reservasalles/servlets/AuthFilter.java) reads the account from the database on every request (`AuthService.compteActif`). A deactivated account loses its session on its next request, and a role change applies from the next request too. The filter decides on the path that Tomcat has already normalised (`getServletPath()` plus `getPathInfo()`), so `/static/../admin/salles` is treated as `/admin/salles`. `/admin/*` and `/api/*` require the administrator role. The API answers 401 or 403 in JSON, and pages redirect to the login form or show a 403 page.
+
+Passwords are stored as BCrypt hashes ([`AuthService`](reservasalles-web/src/main/java/tn/esen/reservasalles/service/AuthService.java)). [`LoginServlet.doPost`](reservasalles-web/src/main/java/tn/esen/reservasalles/servlets/LoginServlet.java) changes the session id at login, the session cookie is `HttpOnly` and `SameSite=Lax`, and logout accepts POST only. When a visitor opens a protected page without a session, the filter stores that page and the login sends them back to it. It stores the page for GET requests only, and only as a path inside the application, so a POST is never replayed and the redirect cannot point to another site.
+
+### Demo data that stays current
+
+A demo with fixed dates goes stale: a week later every booking is in the past and there is nothing left to approve.
+
+Every date in [database/seed.sql](database/seed.sql) is an offset from `CURRENT_DATE`. The 12 hand-written bookings run from 7 days ago to 7 days ahead and cover the four statuses. A `generate_series` query adds a weekly timetable of confirmed classes from 14 days before today to 14 days after. Whenever the seed is loaded, the schedule has past bookings, upcoming ones and pending requests. One pending booking takes all 3 wireless microphones, so the "out of stock" case is always there to show.
+
+## Testing
+
+Neither module has unit tests yet. `mvnw test` compiles both modules on JDK 17 and reports "No tests to run". The checks that exist run against a started application with the demo data loaded:
+
+| Check | What it covers | Where |
+|---|---|---|
+| curl script | 14 numbered steps on `/api/salles`. Each prints the expected HTTP code next to the code received: 401 without a session, 200, 201 with a `Location` header, 204, 400, 404, 409 when deleting a room that has bookings, 403 for a non-admin user | [tests-api/tester-api-salles.cmd](tests-api/tester-api-salles.cmd) |
+| Postman collection | 15 requests, each with a test on the HTTP status: 11 on the rooms API and 4 on the stats service | [tests-api/RéservaSalles-API.postman_collection.json](tests-api/RéservaSalles-API.postman_collection.json) |
+| Manual scenarios | 14 scenarios with the expected result of each: access without login, wrong password, capacity refusal, overlap refusal with rollback, equipment out of stock, HTML typed in the purpose field shown as text, cancellation, 403 for a user on an admin page, approval, room and account management, reports with the stats service stopped | [docs/conformite-et-tests.md](docs/conformite-et-tests.md#4-scénarios-de-démonstration-tests-manuels) (in French) |
+
+The repository records the expected result of each check. It does not contain a run log or a CI pipeline, so these checks have to be run by hand. The same French document maps every requirement of the assignment to the class that meets it.
+
+The first thing I would add is a JUnit test that sends two concurrent requests for the same room and asserts that one is refused, because the row lock is the part that manual testing covers least.
+
+## Run it
+
+There is no hosted instance. The video above shows the application, and it runs locally in two ways.
+
+### With Docker
 
 ```sh
 docker compose up --build -d
 ```
 
-PostgreSQL (avec le jeu de démo), Tomcat et Spring Boot démarrent ensemble. J'ai mis d'autres ports
-que l'installation locale pour que les deux puissent tourner en même temps : l'application est sur
-<http://localhost:9080/reservasalles>, le service B sur <http://localhost:9081> et PostgreSQL sur le
-port 5433. Après une modification du code, gardez `--build`, sinon Docker reprend l'ancienne image.
-`docker compose down -v` arrête tout et efface la base. Plus de détails dans
-[docs/conformite-et-tests.md](docs/conformite-et-tests.md#3-lancer-avec-docker-option).
+This starts PostgreSQL 17 with the demo data, Tomcat and the stats service. The application is at <http://localhost:9080/reservasalles> and the stats service at <http://localhost:9081/api/stats/occupation>. `docker compose down -v` stops everything and deletes the database.
 
-## Comptes de démonstration
+### Without Docker
 
-| Email | Mot de passe | Profil |
+You need JDK 17, PostgreSQL 14 or later on port 5432 and Tomcat 10.1 in `C:\tomcat10`. The scripts are Windows `.cmd` files.
+
+1. Create the role and the database once, as `postgres`:
+
+   ```sql
+   CREATE ROLE reservasalles LOGIN PASSWORD 'reservasalles';
+   CREATE DATABASE reservasalles OWNER reservasalles ENCODING 'UTF8';
+   ```
+
+2. Run `scripts\reinitialiser-base.cmd` to create the tables and load the demo data. It deletes all existing data, and it expects `psql` in `C:\Program Files\PostgreSQL\19\bin` (edit the `PSQL` variable for another version).
+3. Start Tomcat, then run `scripts\deployer-web.cmd`. It builds the WAR and copies it to `C:\tomcat10\webapps`.
+4. Run `scripts\demarrer-stats.cmd` and leave its window open. The stats service listens on port 8081.
+5. Open <http://localhost:8080/reservasalles>.
+
+[README.fr.md](README.fr.md) has the longer French version of these steps, the API tables and notes on the interface.
+
+### Demo accounts
+
+| Email | Password | Role |
 |---|---|---|
-| `admin@esen.tn` | `admin123` | Administrateur |
-| `user1@esen.tn`, `user2@esen.tn`, `user3@esen.tn` | `user1234` | Utilisateur |
-| `user4@esen.tn` | `user1234` | Compte désactivé (connexion refusée) |
-
-## Tester
-
-`tests-api/tester-api-salles.cmd` envoie les 14 requêtes curl sur l'API des salles et affiche le code
-HTTP de chacune. Il vise le port 8080 par défaut ; avec Docker, lancez `tester-api-salles.cmd 9080`.
-La collection Postman `tests-api/RéservaSalles-API.postman_collection.json` couvre l'API de la
-partie A et les statistiques de la partie B.
-
-[docs/conformite-et-tests.md](docs/conformite-et-tests.md) reprend chaque exigence de l'énoncé avec le
-code qui la réalise, et 14 scénarios de démonstration avec le résultat attendu.
-
-## Ce que fait l'application
-
-Un utilisateur voit le planning du jour (une ligne par salle, de 8 h à 20 h) et peut cliquer sur un
-créneau libre pour ouvrir le formulaire de réservation déjà rempli. Il peut aussi chercher les salles
-libres sur un créneau (date, heures, nombre de participants), réserver une salle avec du matériel en
-voyant le stock disponible sur le créneau, et suivre ou annuler ses réservations dans « Mes
-réservations ».
-
-L'administrateur valide ou refuse les demandes en attente, gère les salles, les équipements et les
-comptes (activation, rôle), et consulte les rapports : taux d'occupation par salle et équipements les
-plus demandés, fournis par la partie B.
-
-La page de connexion affiche un tableau des salles « en ce moment » (libre, ou occupée jusqu'à quelle
-heure), comme le panneau d'accueil d'un bâtiment. Après la connexion, on revient sur la page demandée.
-
-### Règles métier
-
-Elles sont dans `ReservationService`, et pour les horaires dans `Creneau` :
-
-- un créneau tient dans une journée, entre 8 h et 20 h, et commence dans le futur ;
-- deux réservations *en attente* ou *confirmées* d'une même salle ne se chevauchent pas (la salle est
-  verrouillée pendant la vérification, pour que deux demandes simultanées ne passent pas toutes les
-  deux) ;
-- le nombre de participants ne dépasse pas la capacité de la salle, et la salle est active ;
-- chaque équipement demandé est disponible en quantité suffisante sur tout le créneau ;
-- statuts : `EN_ATTENTE` → `CONFIRMEE` ou `REFUSEE` (par l'administrateur), ou `ANNULEE` (par
-  l'auteur, seulement avant le début du créneau).
-
-### Interface
-
-Une seule feuille de style (`static/css/style.css`) avec toutes les couleurs, polices et arrondis en
-variables au début. Le thème est sombre, inspiré de la signalétique d'un campus la nuit : plaques de
-porte avec un repère jaune, tableau du hall lumineux, jaune pour les actions principales, bleu pétrole
-pour les liens et les réservations confirmées. Les titres utilisent Bahnschrift, une police du
-système Windows, donc rien à télécharger. Sur téléphone, les tableaux et le planning défilent dans
-leur cadre.
-
-Le JavaScript est réparti en trois fichiers :
-
-- `static/js/app.js` (sans bibliothèque) : aperçu du créneau qui suit la souris par pas de 30 min sur
-  le planning, touches ← → pour changer de jour et T pour aujourd'hui, filtre et tri des tableaux,
-  récapitulatif en direct dans le formulaire de réservation, « Réserver de nouveau », confirmation
-  avant les actions destructives, formulaires protégés contre le double envoi.
-- `static/js/animations.js` : une animation d'entrée par page avec GSAP 3.12. GSAP est copié dans
-  `static/vendor/gsap.min.js`, donc la démo marche sans connexion Internet.
-- `static/js/effets.js` : boutons aimantés, lumière qui suit la souris, cartes qui penchent. Le
-  script ne fait que mesurer la souris et écrire des variables CSS ; c'est `style.css` (partie 10)
-  qui dessine. Ces effets ne tournent qu'avec une souris.
-
-Animations et effets sont coupés si le système demande de réduire les animations, et toutes les
-pages fonctionnent sans JavaScript.
-
-## API REST
-
-**Partie A** : la ressource `/api/salles`, réservée à l'administrateur (il faut une session).
-
-| Méthode | URL | Réponses |
-|---|---|---|
-| GET | `/api/salles` | 200 |
-| GET | `/api/salles/{id}` | 200, 404 |
-| POST | `/api/salles` | 201 + en-tête `Location`, 400 |
-| PUT | `/api/salles/{id}` | 200, 400, 404 |
-| DELETE | `/api/salles/{id}` | 204, 404, 409 (salle déjà réservée) |
-
-Sans session la réponse est 401, et 403 pour un utilisateur qui n'est pas administrateur. Le filtre
-d'authentification recharge le compte depuis la base à chaque requête : un compte désactivé perd sa
-session tout de suite, et un changement de rôle s'applique dès la requête suivante.
-
-**Partie B** (port 8081, lecture seule) :
-
-| URL | Résultat |
-|---|---|
-| `/api/stats/occupation?du=2026-12-01&au=2026-12-31` | taux d'occupation par salle (sans paramètres : le mois en cours) |
-| `/api/stats/equipements-populaires?limite=5` | équipements les plus demandés |
-| `/api/salles/libres?debut=2026-12-10T09:00&fin=2026-12-10T11:00&capacite=20` | salles libres sur un créneau |
-
-Des paramètres incohérents (fin avant le début, limite hors de 1 à 50) renvoient 400 avec un message
-en français. Le service se connecte en lecture seule, et Hibernate y vérifie seulement que les tables
-correspondent aux entités sans jamais les modifier.
-
-## Organisation du code
-
-```
-database/                 schema.sql, seed.sql
-scripts/                  réinitialiser la base, déployer A, démarrer B
-tests-api/                tests curl et collection Postman de l'API REST
-reservasalles-web/        partie A  (package tn.esen.reservasalles)
-  model/                  entités JPA + énumérations
-  dao/                    JpaUtil (fabrique unique) + DAO (requêtes JPQL)
-  service/                règles métier, transactions
-  servlets/               contrôleurs, filtres, écouteur de démarrage
-  servlets/admin/         contrôleurs de l'administrateur
-  rest/                   API JAX-RS
-  webapp/WEB-INF/views/   JSP (aucune scriptlet)
-reservasalles-stats/      partie B  (package tn.esen.reservasalles.stats)
-  model/ repository/ service/ web/ dto/
-```
-
-Les fichiers `.cmd` restent sans accents et en fins de ligne CRLF : `cmd.exe` lit mal l'UTF-8 et les
-fins de ligne LF.
+| `admin@esen.tn` | `admin123` | Administrator |
+| `user1@esen.tn`, `user2@esen.tn`, `user3@esen.tn` | `user1234` | User |
+| `user4@esen.tn` | `user1234` | Deactivated account (login is refused) |
